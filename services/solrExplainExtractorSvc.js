@@ -1,37 +1,29 @@
 'use strict';
 
-angular.module('o19s.splainer-search')
-  .service('solrExplainExtractorSvc', [
-    'normalDocsSvc',
-    function solrExplainExtractorSvc(normalDocsSvc) {
-      var self = this;
+import { normalDocsSvc } from './normalDocsSvc.js';
 
-      // Functions
-      self.getOverridingExplain   = getOverridingExplain;
-      self.docsWithExplainOther   = docsWithExplainOther;
+function getOverridingExplain(doc, fieldSpec, explainData) {
+  const idFieldName = fieldSpec.id;
+  const id = doc[idFieldName];
 
-      function getOverridingExplain(doc, fieldSpec, explainData) {
-        var idFieldName = fieldSpec.id;
-        var id          = doc[idFieldName];
+  if (id && explainData && explainData.hasOwnProperty(id)) {
+    return explainData[id];
+  }
 
-        if (id && explainData && explainData.hasOwnProperty(id)) {
-          return explainData[id];
-        }
+  return null;
+}
 
-        return null;
-      }
+function docsWithExplainOther(docs, fieldSpec, explainData) {
+  const parsedDocs = [];
 
-      function docsWithExplainOther(docs, fieldSpec, explainData) {
-        var parsedDocs = [];
+  docs.forEach(function (doc) {
+    const overridingExplain = getOverridingExplain(doc, fieldSpec, explainData);
+    const normalDoc = normalDocsSvc.createNormalDoc(fieldSpec, doc, overridingExplain);
 
-        angular.forEach(docs, function(doc) {
-          var overridingExplain = self.getOverridingExplain(doc, fieldSpec, explainData);
-          var normalDoc         = normalDocsSvc.createNormalDoc(fieldSpec, doc, overridingExplain);
+    parsedDocs.push(normalDoc);
+  });
 
-          parsedDocs.push(normalDoc);
-        });
+  return parsedDocs;
+}
 
-        return parsedDocs;
-      }
-    }
-  ]);
+export const solrExplainExtractorSvc = { getOverridingExplain, docsWithExplainOther };

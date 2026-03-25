@@ -10,8 +10,5 @@ services
 test
 values
 .travis.yml
-Gruntfile.js
 index.html
-karma.conf.js
-karma.debug.conf.js
 module.js

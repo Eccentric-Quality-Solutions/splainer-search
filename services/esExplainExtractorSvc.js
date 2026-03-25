@@ -1,23 +1,16 @@
 'use strict';
 
-angular.module('o19s.splainer-search')
-  .service('esExplainExtractorSvc', [
-    'normalDocsSvc',
-    function esExplainExtractorSvc(normalDocsSvc) {
-      var self = this;
+import { normalDocsSvc } from './normalDocsSvc.js';
 
-      // Functions
-      self.docsWithExplainOther = docsWithExplainOther;
+function docsWithExplainOther(docs, fieldSpec) {
+  const parsedDocs = [];
 
-      function docsWithExplainOther(docs, fieldSpec) {
-        var parsedDocs = [];
+  docs.forEach(function (doc) {
+    const normalDoc = normalDocsSvc.createNormalDoc(fieldSpec, doc);
+    parsedDocs.push(normalDoc);
+  });
 
-        angular.forEach(docs, function(doc) {
-          var normalDoc = normalDocsSvc.createNormalDoc(fieldSpec, doc);
-          parsedDocs.push(normalDoc);
-        });
+  return parsedDocs;
+}
 
-        return parsedDocs;
-      }
-    }
-  ]);
+export const esExplainExtractorSvc = { docsWithExplainOther };

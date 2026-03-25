@@ -1,36 +1,24 @@
 'use strict';
 
-/*jslint latedef:false*/
+import TransportFactory from './transportFactory.js';
+import HttpJsonpTransportFactory from './httpJsonpTransportFactory.js';
 
-(function() {
-  angular.module('o19s.splainer-search')
-    .factory('HttpProxyTransportFactory', [
-      'TransportFactory',
-      'HttpJsonpTransportFactory',
-      HttpProxyTransportFactory
-    ]);
+const HttpProxyTransportFactory = function (options) {
+  TransportFactory.call(this, options);
+};
 
-  function HttpProxyTransportFactory(TransportFactory, HttpJsonpTransportFactory) {
-    var Transport = function(options) {
-      TransportFactory.call(this, options);
-    };
+HttpProxyTransportFactory.prototype = Object.create(TransportFactory.prototype);
+HttpProxyTransportFactory.prototype.constructor = HttpProxyTransportFactory;
 
-    Transport.prototype = Object.create(TransportFactory.prototype);
-    Transport.prototype.constructor = Transport;
+HttpProxyTransportFactory.prototype.query = function query(url, payload, headers) {
+  const transport = this.options().transport;
 
-    Transport.prototype.query = query;
-
-    function query(url, payload, headers) {
-      var transport = this.options().transport;
-      
-      // It doesn't make sense to use JSONP instead of GET with a proxy
-      if (transport instanceof HttpJsonpTransportFactory) {
-        throw new Error('It does not make sense to proxy a JSONP connection, use GET instead.');
-      }
-      url = this.options().proxyUrl + url;
-      return transport.query(url, payload, headers);
-    }
-
-    return Transport;
+  // It doesn't make sense to use JSONP instead of GET with a proxy
+  if (transport instanceof HttpJsonpTransportFactory) {
+    throw new Error('It does not make sense to proxy a JSONP connection, use GET instead.');
   }
-})();
+  url = this.options().proxyUrl + url;
+  return transport.query(url, payload, headers);
+};
+
+export default HttpProxyTransportFactory;

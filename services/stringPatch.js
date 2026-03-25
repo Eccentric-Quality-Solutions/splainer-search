@@ -8,13 +8,13 @@ if (typeof String.prototype.startsWith !== 'function') {
 }
 
 if (typeof String.prototype.hasSubstr !== 'function') {
-  String.prototype.hasSubstr = function(str) {
+  String.prototype.hasSubstr = function (str) {
     return this.indexOf(str) !== -1;
   };
 }
 
 if (typeof String.prototype.endsWith !== 'function') {
-  String.prototype.endsWith = function(suffix) {
+  String.prototype.endsWith = function (suffix) {
     return this.indexOf(suffix, this.length - suffix.length) !== -1;
   };
 }

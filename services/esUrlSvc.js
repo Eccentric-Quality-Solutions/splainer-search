@@ -1,226 +1,221 @@
 'use strict';
 
-/*global URI*/
-angular.module('o19s.splainer-search')
-  .service('esUrlSvc', [
+import URI from 'urijs';
 
-    /**
-     *
-     * This service is compatible with Elasticsearch versions 7+ and OpenSearch.
-     *
-     */
+/**
+ *
+ * This service is compatible with Elasticsearch versions 7+ and OpenSearch.
+ *
+ */
 
+/**
+ *
+ * private method fixURLProtocol
+ * Adds 'http://' to the beginning of the URL if no protocol was specified.
+ *
+ */
+const protocolRegex = /^https{0,1}\:/;
+function fixURLProtocol(url) {
+  if (!protocolRegex.test(url)) {
+    url = 'http://' + url;
+  }
+  return url;
+}
 
-    function esUrlSvc() {
+/**
+ *
+ * Parses an ES URL of the form [http|https]://[username@password:][host][:port]/[collectionName]/_search
+ * Splits up the different parts of the URL.
+ *
+ */
+function parseUrl(url) {
+  url = fixURLProtocol(url);
+  const a = new URI(url);
 
-      var self      = this;
+  const esUri = {
+    protocol: a.protocol(),
+    host: a.host(),
+    pathname: a.pathname(),
+    username: a.username(),
+    password: a.password(),
+    query: a.query(),
+  };
 
-      self.parseUrl         = parseUrl;
-      self.buildDocUrl      = buildDocUrl;
-      self.buildExplainUrl  = buildExplainUrl;
-      self.buildUrl         = buildUrl;
-      self.buildBaseUrl     = buildBaseUrl;
-      self.buildRenderTemplateUrl = buildRenderTemplateUrl;
-      self.setParams        = setParams;
-      self.getHeaders       = getHeaders;
-      self.stripBasicAuth   = stripBasicAuth;
-      self.isBulkCall       = isBulkCall;
-      self.isTemplateCall   = isTemplateCall;
+  if (esUri.pathname.endsWith('/')) {
+    esUri.pathname = esUri.pathname.substring(0, esUri.pathname.length - 1);
+  }
 
-      /**
-       *
-       * private method fixURLProtocol
-       * Adds 'http://' to the beginning of the URL if no protocol was specified.
-       *
-       */
-      var protocolRegex = /^https{0,1}\:/;
-      function fixURLProtocol(url) {
-        if (!protocolRegex.test(url)) {
-          url = 'http://' + url;
-        }
-        return url;
-      }
+  return esUri;
+}
 
-      /**
-       *
-       * Parses an ES URL of the form [http|https]://[username@password:][host][:port]/[collectionName]/_search
-       * Splits up the different parts of the URL.
-       *
-       */
-      function parseUrl (url) {
-        url = fixURLProtocol(url);
-        var a = new URI(url);
+/**
+ *
+ * Builds ES URL of the form [protocol]://[host][:port]/[index]/[type]/[_explain|_doc]/[id]
+ * for an ES document.
+ *
+ */
+function buildDocUrl(uri, doc, addExplain) {
+  const index = doc._index;
+  const type = doc._type;
+  const id = doc._id;
 
-        var esUri = {
-          protocol: a.protocol(),
-          host:     a.host(),
-          pathname: a.pathname(),
-          username: a.username(),
-          password: a.password(),
-          query:    a.query(),
-        };
+  let url = esUrlSvc.buildBaseUrl(uri);
 
-        if (esUri.pathname.endsWith('/')) {
-          esUri.pathname = esUri.pathname.substring(0, esUri.pathname.length - 1);
-        }
+  url = url + '/' + index + '/';
+  if (!addExplain && type) {
+    url = url + type + '/';
+  }
 
-        return esUri;
-      }
+  if (addExplain) {
+    url = url + '_explain';
+  } else if (type !== '_doc') {
+    url = url + '_doc';
+  }
 
-      /**
-       *
-       * Builds ES URL of the form [protocol]://[host][:port]/[index]/[type]/[_explain|_doc]/[id]
-       * for an ES document.
-       *
-       */
-      function buildDocUrl (uri, doc, addExplain) {
-        var index = doc._index;
-        var type  = doc._type;
-        var id    = doc._id;
+  if (!url.endsWith('/')) {
+    url += '/';
+  }
+  url = url + id.replace(/#/g, '%23');
 
-        var url = self.buildBaseUrl(uri);
+  if (!addExplain) {
+    url = url + '?pretty=true';
+  }
+  return url;
+}
 
-        url = url + '/' + index + '/';
-        if (!addExplain && type) {
-          url = url + type + '/';
-        }
+/**
+ *
+ * Builds ES URL of the form [protocol]://[host][:port]/[index]/[type]/_explain/[id]
+ * for an ES document.
+ *
+ */
+function buildExplainUrl(uri, doc) {
+  return buildDocUrl(uri, doc, true);
+}
 
-        if (addExplain){
-          url = url + '_explain';
-        }
-        else if (type !== '_doc') {
-          url = url + '_doc';
-        }
-        
-        if (!url.endsWith('/')) {
-          url += '/';
-        }
-        url = url + id.replace(/#/g, '%23');
+/**
+ *
+ * Builds ES URL of the form [protocol]://[host][:port]/_render/template
+ * for seeing a rendered template.
+ *
+ */
+function buildRenderTemplateUrl(uri) {
+  let url = esUrlSvc.buildBaseUrl(uri);
 
-        if (!addExplain){
-          url = url + '?pretty=true';
-        }
-        return url;
-      }
+  url = url + '/_render/template';
 
+  return url;
+}
 
-      /**
-       *
-       * Builds ES URL of the form [protocol]://[host][:port]/[index]/[type]/_explain/[id]
-       * for an ES document.
-       *
-       */
-      function buildExplainUrl (uri, doc) {
-        return buildDocUrl(uri, doc, true);
-      }
+/**
+ *
+ * Builds ES URL for a search query.
+ * Adds any query params if present: /_search?from=10&size=10
+ */
+function buildUrl(uri) {
+  let url = esUrlSvc.buildBaseUrl(uri);
+  url = url + uri.pathname;
 
-      /**
-       *
-       * Builds ES URL of the form [protocol]://[host][:port]/_render/template
-       * for seeing a rendered template.
-       *
-       */
-      function buildRenderTemplateUrl (uri) {
+  // Return original URL if no params to append.
+  if (uri.params === undefined && uri.query === undefined) {
+    return url;
+  }
 
-        var url = self.buildBaseUrl(uri);
+  const paramsAsStrings = [];
 
-        url = url + '/_render/template';
+  if (uri.params !== undefined) {
+    Object.keys(uri.params).forEach(function (key) {
+      const value = uri.params[key];
+      paramsAsStrings.push(key + '=' + value);
+    });
+  }
 
-        return url;
-      }
+  if (uri.query !== undefined && uri.query !== '') {
+    paramsAsStrings.push(uri.query);
+  }
 
+  // Return original URL if no params to append.
+  if (paramsAsStrings.length === 0) {
+    return url;
+  }
 
-      /**
-       *
-       * Builds ES URL for a search query.
-       * Adds any query params if present: /_search?from=10&size=10
-       */
-      function buildUrl (uri) {
-        var self = this;
+  let finalUrl = url;
 
-        var url = self.buildBaseUrl(uri);
-        url = url + uri.pathname;
+  if (finalUrl.substring(finalUrl.length - 1) === '?') {
+    finalUrl += paramsAsStrings.join('&');
+  } else {
+    finalUrl += '?' + paramsAsStrings.join('&');
+  }
 
-        // Return original URL if no params to append.
-        if ( angular.isUndefined(uri.params) && angular.isUndefined(uri.query) ) {
-          return url;
-        }
+  return finalUrl;
+}
 
-        var paramsAsStrings = [];
+function buildBaseUrl(uri) {
+  let url = uri.protocol + '://';
+  url += uri.host;
 
-        angular.forEach(uri.params, function(value, key) {
-          paramsAsStrings.push(key + '=' + value);
-        });
+  return url;
+}
 
-        if ( angular.isDefined(uri.query) && uri.query !== '' ) {
-          paramsAsStrings.push(uri.query);
-        }
+function setParams(uri, params) {
+  uri.params = params;
+}
 
-        // Return original URL if no params to append.
-        if ( paramsAsStrings.length === 0 ) {
-          return url;
-        }
+function getHeaders(uri, customHeaders) {
+  let headers = {};
+  customHeaders = customHeaders || '';
 
-        var finalUrl = url;
+  if (customHeaders.length > 0) {
+    // TODO: Validate before saving? Or throw exception when this is called
+    headers = JSON.parse(customHeaders);
+  } else if (
+    uri.username !== undefined &&
+    uri.username !== '' &&
+    uri.password !== undefined &&
+    uri.password !== ''
+  ) {
+    const authorization = 'Basic ' + btoa(uri.username + ':' + uri.password);
+    headers = { Authorization: authorization };
+  }
 
-        if (finalUrl.substring(finalUrl.length - 1) === '?') {
-          finalUrl += paramsAsStrings.join('&');
-        } else {
-          finalUrl += '?' + paramsAsStrings.join('&');
-        }
+  return headers;
+}
 
-        return finalUrl;
-      }
+/**
+ *
+ * Removes any embedded user:password@ from a URL.
+ *
+ */
+function stripBasicAuth(url) {
+  return url.replace(/(:\/\/)([^@]+)@/, '$1');
+}
 
-      function buildBaseUrl (uri) {
-        var url = uri.protocol + '://';
-        url += (uri.host);
+function isBulkCall(uri) {
+  return uri.pathname.endsWith('_msearch');
+}
 
-        return url;
-      }
+// in the args is an id parameter like "id: 'tmdb-title-search-template'" that specifies a template
+// This let's us understand when to add a /template
+function isTemplateCall(args) {
+  if (args && args.id) {
+    return true;
+  } else {
+    return false;
+  }
+}
 
-      function setParams (uri, params) {
-        uri.params = params;
-      }
+const esUrlSvc = {
+  parseUrl: parseUrl,
+  buildDocUrl: buildDocUrl,
+  buildExplainUrl: buildExplainUrl,
+  buildUrl: buildUrl,
+  buildBaseUrl: buildBaseUrl,
+  buildRenderTemplateUrl: buildRenderTemplateUrl,
+  setParams: setParams,
+  getHeaders: getHeaders,
+  stripBasicAuth: stripBasicAuth,
+  isBulkCall: isBulkCall,
+  isTemplateCall: isTemplateCall,
+};
 
-      function getHeaders (uri, customHeaders) {
-        var headers = {};
-        customHeaders = customHeaders || '';
-
-        if (customHeaders.length > 0) {
-          // TODO: Validate before saving? Or throw exception when this is called
-          headers = JSON.parse(customHeaders);
-        } else if ( angular.isDefined(uri.username) && uri.username !== '' &&
-          angular.isDefined(uri.password) && uri.password !== '') {
-          var authorization = 'Basic ' + btoa(uri.username + ':' + uri.password);
-          headers = { 'Authorization': authorization };
-        }
-
-        return headers;
-      }
-      
-      /**
-       *
-       * Removes any embedded user:password@ from a URL.
-       *
-       */
-      function stripBasicAuth(url) {
-          return url.replace(/(:\/\/)([^@]+)@/, '$1');
-      }
-
-      function isBulkCall (uri) {
-        return uri.pathname.endsWith('_msearch');
-      }
-
-      // in the args is an id parameter like "id: 'tmdb-title-search-template'" that specifies a template
-      // This let's us understand when to add a /template
-      function isTemplateCall (args) {
-        if (args && args.id) {
-          return true;
-        }
-        else {
-          return false;
-        }
-      }
-    }
-  ]);
+export { esUrlSvc };

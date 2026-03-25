@@ -1,16 +1,11 @@
 ## Development Notes
 
-Splainer-search is written using AngularJS project. It requires `npm` and `grunt`:
+Splainer-search uses Node.js and `npm`. Vitest runs the main test suite.
 
 * On a Mac [follow these instructions](http://thechangelog.com/install-node-js-with-homebrew-on-os-x/)
 * On Ubuntu [follow these instructions](https://rtcamp.com/tutorials/nodejs/node-js-npm-install-ubuntu/)
-* Use npm to install Grunt globally on your system (may require sudo)
 
 Make sure you have a recent Node.js version installed, older versions won't work.  Version 20 or newer.
-
-```
-npm install -g grunt-cli
-```
 
 To run the tests:
 
@@ -18,12 +13,23 @@ To run the tests:
 npm install
 npm test
 ```
-Tip: add an `f` in front of any `describe` or `it` in your unit tests to run just that unit test.
 
-We need to build a `splainer-search.js` file as part of the build.
+`npm test` runs two Vitest projects: Node tests under `test/vanilla/` and real-browser tests under `test/browser/` using [Playwright](https://playwright.dev/) via `@vitest/browser-playwright`. After a fresh install, install browser binaries once (Chromium is enough for the default config):
 
 ```
-npm run-script build
+npx playwright install chromium
+```
+
+Tip: in Vitest, use `.only` or `-t` / `--testNamePattern` to run a subset of tests.
+
+The shared `activeQueries` export (`values/activeQueries.js`) exposes a read-only `count` getter plus `increment()`, `decrement()`, and `reset()`. Use those methods in app or test code instead of assigning to `count`.
+
+`eslint` enforces `no-var` and `prefer-const` under `services/`, `factories/`, `values/`, and `index.js`.
+
+Optional: produce single-file ESM bundles (`splainer-search.js` with source map, plus `splainer-search.min.js`) for tooling or static hosting. NPM installs use `index.js` and deep imports instead.
+
+```
+npm run build
 ```
 ### Release Process
 

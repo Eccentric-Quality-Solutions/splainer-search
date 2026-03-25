@@ -1,12 +1,13 @@
 {
   "name": "splainer-search",
-  "version": "2.36.4",
-  "main": "splainer-search.js",
+  "version": "3.0.0",
+  "type": "module",
+  "main": "index.js",
   "authors": [
     "Doug Turnbull <dturnbull@opensourceconnections.com>",
     "Youssef Chaker <ychaker@opensourceconnections.com>"
   ],
-  "description": "Angular JS Solr and Elasticsearch and OpenSearch Diagnostic Search Services",
+  "description": "Vanilla JS Solr and Elasticsearch and OpenSearch Diagnostic Search Services",
   "homepage": "https://github.com/o19s/splainer-search",
   "bugs": {
     "url": "https://github.com/o19s/splainer-search/issues"
@@ -19,48 +20,34 @@
     "relevancy search"
   ],
   "license": "Apache-2.0",
-  "ignore": [
-    "**/.*",
-    "node_modules",
-    "bower_components",
-    "test",
-    "tests",
-    "coverage",
-    "factories",
-    "pages",
-    "services",
-    "values",
-    "Gruntfile.js",
-    "index.js",
-    "index.html",
-    "karma.conf.js",
-    "karma.debug.conf.js",
-    "module.js"
-  ],
   "dependencies": {
-    "angular": "1.8.3",
     "urijs": "^1.19.7"
   },
   "devDependencies": {
-    "angular-mocks": "^1.8.3",
-    "grunt": "^1.5.3",
-    "grunt-contrib-concat": "^2.1.0",
-    "grunt-contrib-jshint": "^3.2.0",
-    "grunt-contrib-uglify": "^5.2.2",
-    "grunt-karma": "^4.0.2",
-    "jasmine-core": "^5.0.0",
-    "karma": "^6.4.0",
-    "karma-chrome-launcher": "^3.1.1",
-    "karma-jasmine": "^5.1.0",
-    "puppeteer": "^24.0.0"
+    "@eslint/js": "^9.39.4",
+    "@vitest/browser-playwright": "^4.1.1",
+    "esbuild": "^0.27.0",
+    "eslint": "^9.39.4",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-vitest": "^0.5.4",
+    "globals": "^17.4.0",
+    "playwright": "^1.58.2",
+    "prettier": "^3.8.1",
+    "vitest": "^4.1.1"
   },
   "engines": {
-    "node": ">=16"
+    "node": ">=18"
   },
   "scripts": {
-    "test": "grunt karma:unit",
-    "build": "grunt",
-    "build:dev": "grunt build"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"**/*.{js,cjs,mjs}\"",
+    "format:check": "prettier --check \"**/*.{js,cjs,mjs}\"",
+    "format:all": "prettier --write .",
+    "format:check:all": "prettier --check .",
+    "build": "node scripts/build-bundle.mjs"
   },
   "repository": {
     "type": "git",
@@ -68,6 +55,5 @@
   },
   "directories": {
     "test": "test"
-  },
-  "author": ""
+  }
 }

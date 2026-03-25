@@ -669,7 +669,7 @@ At this point all functionality is covered by vanilla tests.
    - `test/spec/` directory
    - `test/mock/` directory (data now in `test/vanilla/mock/`)
    - `karma.conf.js`, `karma.debug.conf.js`
-   - Remove `angular-mocks`, `karma`, `karma-*`, `puppeteer` from devDependencies
+   - Remove `angular-mocks`, `karma`, `karma-*` from devDependencies (browser smoke tests use `playwright` + `@vitest/browser-playwright`, not Puppeteer)
 
 3. **Remove Angular from dependencies**:
    - Delete `angular` from `dependencies` in `package.json`

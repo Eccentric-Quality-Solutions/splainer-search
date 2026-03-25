@@ -1,154 +1,130 @@
 'use strict';
 
-/*jslint latedef:false*/
+import SearchApiDocFactory from './searchApiDocFactory.js';
+import SearcherFactory from './searcherFactory.js';
+import { transportSvc } from '../services/transportSvc.js';
+import { activeQueries } from '../values/activeQueries.js';
+import { searchApiSearcherPreprocessorSvc } from '../services/searchApiSearcherPreprocessorSvc.js';
+import { esUrlSvc } from '../services/esUrlSvc.js';
 
-(function() {
-  angular.module('o19s.splainer-search')
-    .factory('SearchApiSearcherFactory', [
-      '$q',
-      '$log',
-      'SearchApiDocFactory',
-      'activeQueries',
-      'searchApiSearcherPreprocessorSvc',
-      'esUrlSvc',
-      'SearcherFactory',
-      'transportSvc',      
-      SearchApiSearcherFactory
-    ]);
+const Searcher = function (options) {
+  SearcherFactory.call(this, options, searchApiSearcherPreprocessorSvc);
+};
 
-  function SearchApiSearcherFactory(
-    $q, 
-    $log,
-    SearchApiDocFactory,
-    activeQueries,
-    searchApiSearcherPreprocessorSvc,
-    esUrlSvc,
-    SearcherFactory,
-    transportSvc
-  ) {
+Searcher.prototype = Object.create(SearcherFactory.prototype);
+Searcher.prototype.constructor = Searcher; // Reset the constructor
 
-    var Searcher = function(options) {
-      SearcherFactory.call(this, options, searchApiSearcherPreprocessorSvc);
-    };
+Searcher.prototype.addDocToGroup = addDocToGroup;
+Searcher.prototype.pager = pager;
+Searcher.prototype.search = search;
 
-    Searcher.prototype = Object.create(SearcherFactory.prototype);
-    Searcher.prototype.constructor = Searcher; // Reset the constructor
+function addDocToGroup(groupedBy, group, searchApiDoc) {
+  console.log('addDocToGroup');
+}
 
-    Searcher.prototype.addDocToGroup    = addDocToGroup;
-    Searcher.prototype.pager            = pager;
-    Searcher.prototype.search           = search;
-    
+// return a new searcher that will give you
+// the next page upon search(). To get the subsequent
+// page, call pager on that searcher
+// NOTE: pre-existing issue -- pager is not implemented for SearchApi.
+// Returns undefined instead of null (the convention used by other searchers).
+// Not fixing to avoid changing behavior for existing consumers.
+function pager() {
+  /*jslint validthis:true*/
+  console.log('Pager');
+}
 
+// search (execute the query) and produce results
+// to the returned future
+function search() {
+  /*jslint validthis:true*/
+  const self = this;
+  const apiMethod = self.config.apiMethod;
+  const proxyUrl = self.config.proxyUrl;
+  let url = self.url;
+  const uri = esUrlSvc.parseUrl(self.url);
+  const transport = transportSvc.getTransport({ apiMethod: apiMethod, proxyUrl: proxyUrl });
 
-    /* jshint unused: false */
-    function addDocToGroup (groupedBy, group, searchApiDoc) {
-      /*jslint validthis:true*/
-      console.log('addDocToGroup');
-    }
+  // maybe the url and the payload should be managed inside the transport?
+  // i don't like how it's not more seamless what to do on a GET and a POST
+  //if (apiMethod === 'GET') {
+  //  esUrlSvc.setParams(uri, self.args);
+  //}
+  // i don't like that we just ignroe the payload on a GET even though it is passed in.
+  const payload = self.queryDsl;
+  //let baseUrl = solrUrlSvc.buildUrl(url, self.args);
+  url = esUrlSvc.buildUrl(uri);
 
-    // return a new searcher that will give you
-    // the next page upon search(). To get the subsequent
-    // page, call pager on that searcher
-    function pager (){
-      /*jslint validthis:true*/
-      console.log('Pager');
-    }
+  //baseUrl = queryTemplateSvc.hydrate(baseUrl, self.queryText, {encodeURI: true, defaultKw: '""'});
+  self.inError = false;
 
-    // search (execute the query) and produce results
-    // to the returned future
-    function search () {
-      /*jslint validthis:true*/
-      const self= this;
-      var apiMethod = self.config.apiMethod;
-      var proxyUrl  = self.config.proxyUrl;
-      var url       = self.url;
-      var uri       = esUrlSvc.parseUrl(self.url);
-      var transport = transportSvc.getTransport({apiMethod: apiMethod, proxyUrl: proxyUrl});
+  const headers = esUrlSvc.getHeaders(uri, self.config.customHeaders);
 
-      // maybe the url and the payload should be managed inside the transport?
-      // i don't like how it's not more seamless what to do on a GET and a POST
-      //if (apiMethod === 'GET') {     
-      //  esUrlSvc.setParams(uri, self.args);
-      //}
-      // i don't like that we just ignroe the payload on a GET even though it is passed in.
-      var payload = self.queryDsl;
-      //var baseUrl = solrUrlSvc.buildUrl(url, self.args);
-      url       = esUrlSvc.buildUrl(uri);
-    
-      //baseUrl = queryTemplateSvc.hydrate(baseUrl, self.queryText, {encodeURI: true, defaultKw: '""'});
-      self.inError  = false;
+  activeQueries.increment();
+  return transport
+    .query(url, payload, headers)
+    .then(
+      function success(httpConfig) {
+        const data = httpConfig.data;
 
-      var headers = esUrlSvc.getHeaders(uri, self.config.customHeaders);
+        self.lastResponse = data;
 
-      activeQueries.count++;
-      return transport.query(url, payload, headers)
-        .then(function success(httpConfig) {
-          const data = httpConfig.data;
+        activeQueries.decrement();
 
-          self.lastResponse = data;
-          
-          activeQueries.count--;
-          
-          if (self.config.numberOfResultsMapper === undefined) {
-            console.warn('No numberOfResultsMapper defined so can not populate the number of results found.');
+        if (self.config.numberOfResultsMapper === undefined) {
+          console.warn(
+            'No numberOfResultsMapper defined so can not populate the number of results found.'
+          );
+        } else {
+          try {
+            self.numFound = self.config.numberOfResultsMapper(data);
+          } catch (error) {
+            const errMsg = 'Attempting to run numberOfResultsMapper failed: ' + error;
+            console.error(errMsg);
+            throw new Error('MapperError: ' + errMsg);
           }
-          else {
-            try {
-              self.numFound = self.config.numberOfResultsMapper(data);
-            }
-            catch (error) {
-              const errMsg = 'Attemping to run numberOfResultsMapper failed: ' + error;
-              $log.error(errMsg);
-              throw new Error('MapperError: ' + errMsg);
-            }
-          }
-                    
-          var parseDoc = function(doc) {
-            var options = {             
-              fieldList:          self.fieldList
-            };
-            return new SearchApiDocFactory(doc, options);
+        }
+
+        const parseDoc = function (doc) {
+          const options = {
+            fieldList: self.fieldList,
           };
-          
-          let  mappedDocs = [];
-          if (self.config.docsMapper === undefined) {
-            console.warn('No docsMapper defined so can not populate individual docs.');
-          }
-          else {
-            try {
-              mappedDocs = self.config.docsMapper(data);
-            }
-            catch (error) {
-              const errMsg = 'Attemping to run docsMapper failed: ' + error;
-              $log.error(errMsg);
-              throw new Error('MapperError: ' + errMsg);
-            }
-          }
+          return new SearchApiDocFactory(doc, options);
+        };
 
-          if (self.config.numberOfRows && mappedDocs.length > self.config.numberOfRows) {
-            mappedDocs = mappedDocs.slice(0, self.config.numberOfRows);
+        let mappedDocs = [];
+        if (self.config.docsMapper === undefined) {
+          console.warn('No docsMapper defined so can not populate individual docs.');
+        } else {
+          try {
+            mappedDocs = self.config.docsMapper(data);
+          } catch (error) {
+            const errMsg = 'Attempting to run docsMapper failed: ' + error;
+            console.error(errMsg);
+            throw new Error('MapperError: ' + errMsg);
           }
-          
-          angular.forEach(mappedDocs, function(mappedDoc) {
-            const doc = parseDoc(mappedDoc);
-            self.docs.push(doc);
-          });
-                 
+        }
 
-        }, function error(msg) {
-          console.log('Error');
-          activeQueries.count--;
-          self.inError = true;
-          msg.searchError = 'Error with Search API query or server. Review request manually.';
-          return $q.reject(msg);
-        })
-        .catch(function(response) {
-          $log.debug('Failed to execute search: ' + response.type + ':' + response.message);
-          return $q.reject(response);
+        if (self.config.numberOfRows && mappedDocs.length > self.config.numberOfRows) {
+          mappedDocs = mappedDocs.slice(0, self.config.numberOfRows);
+        }
+
+        mappedDocs.forEach(function (mappedDoc) {
+          const doc = parseDoc(mappedDoc);
+          self.docs.push(doc);
         });
-    } // end of search()
+      },
+      function error(msg) {
+        console.log('Error');
+        activeQueries.decrement();
+        self.inError = true;
+        msg.searchError = 'Error with Search API query or server. Review request manually.';
+        return Promise.reject(msg);
+      }
+    )
+    .catch(function (response) {
+      console.debug('Failed to execute search: ' + response.type + ':' + response.message);
+      return Promise.reject(response);
+    });
+} // end of search()
 
-    // Return factory object
-    return Searcher;
-  }
-})();
+export default Searcher;
