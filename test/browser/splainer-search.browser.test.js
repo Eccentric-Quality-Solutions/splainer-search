@@ -20,8 +20,8 @@ import {
   createExplain,
   solrUrlSvc,
   esUrlSvc,
-  vectorSvc,
 } from '../helpers/deps.mjs';
+import { vectorSvc } from '../../services/vectorSvc.js';
 
 describe('splainer-search (browser / Playwright)', () => {
   it('runs in a real browser environment', () => {
@@ -305,7 +305,7 @@ describe('ES POST transport (browser fetch)', () => {
 
     try {
       await searcher.search();
-    } catch (e) {
+    } catch {
       // expected rejection
     }
 

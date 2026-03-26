@@ -936,7 +936,7 @@ describe('Service: searchSvc: Solr', function () {
     it('escape special chars in queryText', async function () {
       var thisExpectedParams = JSON.parse(JSON.stringify(expectedParams));
       var queryWithSpecialChars = '+-!(){}[]^"~*?:\\';
-      var escapedQuery = '\\+\\-\\!\\(\\)\\{\\}\\[\\]\\^\\\"\\~\\*\\?\\:\\\\';
+      var escapedQuery = '\\+\\-\\!\\(\\)\\{\\}\\[\\]\\^\\"\\~\\*\\?\\:\\\\';
       thisExpectedParams.q[0] = encodeURIComponent(escapedQuery);
       thisExpectedParams.fq[2] = 'field2:' + encodeURIComponent(escapedQuery);
 

@@ -28,5 +28,9 @@ coverage
 .vitest-attachments
 test/browser/__screenshots__
 
+# Stryker mutation testing
+reports/
+.stryker-tmp/
+
 #vim
 *.swp

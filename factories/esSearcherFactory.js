@@ -7,6 +7,39 @@ import { activeQueries } from '../values/activeQueries.js';
 import { esSearcherPreprocessorSvc } from '../services/esSearcherPreprocessorSvc.js';
 import { esUrlSvc } from '../services/esUrlSvc.js';
 
+function formatError(msg) {
+  let errorMsg = '';
+  if (msg) {
+    if (msg.status >= 400) {
+      errorMsg = 'HTTP Error: ' + msg.status + ' ' + msg.statusText;
+    }
+    if (msg.status > 0) {
+      if (msg.hasOwnProperty('data') && msg.data) {
+        if (msg.data.hasOwnProperty('error')) {
+          errorMsg += '\n' + JSON.stringify(msg.data.error, null, 2);
+        }
+        if (msg.data.hasOwnProperty('_shards')) {
+          msg.data._shards.failures.forEach(function (failure) {
+            errorMsg += '\n' + JSON.stringify(failure, null, 2);
+          });
+        }
+      }
+    } else if (msg.status === -1 || msg.status === 0) {
+      errorMsg += 'Network Error! (host not found)\n';
+      errorMsg += '\n';
+      errorMsg += 'or CORS needs to be configured for your Elasticsearch\n';
+      errorMsg += '\n';
+      errorMsg += 'Enable CORS in elasticsearch.yml:\n';
+      errorMsg += '\n';
+      errorMsg +=
+        'http.cors.allow-origin: "/https?:\\\\/\\\\/(.*?\\\\.)?(quepid\\\\.com|splainer\\\\.io)/"\n';
+      errorMsg += 'http.cors.enabled: true\n';
+    }
+    msg.searchError = errorMsg;
+  }
+  return msg;
+}
+
 const Searcher = function (options) {
   SearcherFactory.call(this, options, esSearcherPreprocessorSvc);
 };
@@ -14,7 +47,6 @@ const Searcher = function (options) {
 Searcher.prototype = Object.create(SearcherFactory.prototype);
 Searcher.prototype.constructor = Searcher; // Reset the constructor
 
-Searcher.prototype.addDocToGroup = addDocToGroup;
 Searcher.prototype.pager = pager;
 Searcher.prototype.search = search;
 Searcher.prototype.explainOther = explainOther;
@@ -22,29 +54,6 @@ Searcher.prototype.explain = explain;
 Searcher.prototype.majorVersion = majorVersion;
 Searcher.prototype.isTemplateCall = isTemplateCall;
 Searcher.prototype.renderTemplate = renderTemplate;
-
-function addDocToGroup(groupedBy, group, solrDoc) {
-  /*jslint validthis:true*/
-  const self = this;
-
-  if (!self.grouped.hasOwnProperty(groupedBy)) {
-    self.grouped[groupedBy] = [];
-  }
-
-  let found = null;
-  self.grouped[groupedBy].forEach(function (groupedDocs) {
-    if (groupedDocs.value === group && !found) {
-      found = groupedDocs;
-    }
-  });
-
-  if (!found) {
-    found = { docs: [], value: group };
-    self.grouped[groupedBy].push(found);
-  }
-
-  found.docs.push(solrDoc);
-}
 
 // return a new searcher that will give you
 // the next page upon search(). To get the subsequent
@@ -161,38 +170,6 @@ function search() {
     }
   };
 
-  const formatError = function (msg) {
-    let errorMsg = '';
-    if (msg) {
-      if (msg.status >= 400) {
-        errorMsg = 'HTTP Error: ' + msg.status + ' ' + msg.statusText;
-      }
-      if (msg.status > 0) {
-        if (msg.hasOwnProperty('data') && msg.data) {
-          if (msg.data.hasOwnProperty('error')) {
-            errorMsg += '\n' + JSON.stringify(msg.data.error, null, 2);
-          }
-          if (msg.data.hasOwnProperty('_shards')) {
-            msg.data._shards.failures.forEach(function (failure) {
-              errorMsg += '\n' + JSON.stringify(failure, null, 2);
-            });
-          }
-        }
-      } else if (msg.status === -1 || msg.status === 0) {
-        errorMsg += 'Network Error! (host not found)\n';
-        errorMsg += '\n';
-        errorMsg += 'or CORS needs to be configured for your Elasticsearch\n';
-        errorMsg += '\n';
-        errorMsg += 'Enable CORS in elasticsearch.yml:\n';
-        errorMsg += '\n';
-        errorMsg +=
-          'http.cors.allow-origin: "/https?:\\\\/\\\\/(.*?\\\\.)?(quepid\\\\.com|splainer\\\\.io)/"\n';
-        errorMsg += 'http.cors.enabled: true\n';
-      }
-      msg.searchError = errorMsg;
-    }
-    return msg;
-  };
 
   // Build URL with params if any
   // Eg. without params:  /_search
@@ -389,19 +366,6 @@ function renderTemplate() {
 
   const templateCall = isTemplateCall(self.args);
 
-  //if (templateCall){
-  //  uri.pathname = uri.pathname + '/template';
-  //}
-
-  // Using templates assumes that the _source field is defined
-  // in the template, not passed in
-
-  //if (apiMethod === 'GET' && !templateCall) {
-  //  let fieldList = (self.fieldList === '*') ? '*' : self.fieldList.join(',');
-  //  esUrlSvc.setParams(uri, {
-  //    _source:       fieldList,
-  //  });
-  //}
   const url = esUrlSvc.buildRenderTemplateUrl(uri);
   const transport = transportSvc.getTransport({ apiMethod: apiMethod, proxyUrl: proxyUrl });
 
@@ -425,38 +389,6 @@ function renderTemplate() {
 
   self.inError = false;
 
-  const formatError = function (msg) {
-    let errorMsg = '';
-    if (msg) {
-      if (msg.status >= 400) {
-        errorMsg = 'HTTP Error: ' + msg.status + ' ' + msg.statusText;
-      }
-      if (msg.status > 0) {
-        if (msg.hasOwnProperty('data') && msg.data) {
-          if (msg.data.hasOwnProperty('error')) {
-            errorMsg += '\n' + JSON.stringify(msg.data.error, null, 2);
-          }
-          if (msg.data.hasOwnProperty('_shards')) {
-            msg.data._shards.failures.forEach(function (failure) {
-              errorMsg += '\n' + JSON.stringify(failure, null, 2);
-            });
-          }
-        }
-      } else if (msg.status === -1 || msg.status === 0) {
-        errorMsg += 'Network Error! (host not found)\n';
-        errorMsg += '\n';
-        errorMsg += 'or CORS needs to be configured for your Elasticsearch\n';
-        errorMsg += '\n';
-        errorMsg += 'Enable CORS in elasticsearch.yml:\n';
-        errorMsg += '\n';
-        errorMsg +=
-          'http.cors.allow-origin: "/https?:\\\\/\\\\/(.*?\\\\.)?(quepid\\\\.com|splainer\\\\.io)/"\n';
-        errorMsg += 'http.cors.enabled: true\n';
-      }
-      msg.searchError = errorMsg;
-    }
-    return msg;
-  };
 
   const headers = esUrlSvc.getHeaders(uri, self.config.customHeaders);
 

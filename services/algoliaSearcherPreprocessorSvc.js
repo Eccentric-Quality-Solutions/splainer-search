@@ -2,22 +2,7 @@
 
 import { queryTemplateSvc } from './queryTemplateSvc.js';
 
-const replaceQuery = function (qOption, args, queryText) {
-  // Allows full override of query if a JSON friendly format is sent in
-  if (queryText instanceof Object) {
-    return queryText;
-  } else {
-    if (queryText) {
-      queryText = queryText.replace(/\\/g, '\\\\');
-      queryText = queryText.replace(/"/g, '\\\"');
-    }
-    return queryTemplateSvc.hydrate(args, queryText, {
-      qOption: qOption,
-      encodeURI: false,
-      defaultKw: '\\"\\"',
-    });
-  }
-};
+const { replaceQuery } = queryTemplateSvc;
 
 const preparePostRequest = function (searcher) {
   const queryDsl = replaceQuery(searcher.config.qOption, searcher.args, searcher.queryText);

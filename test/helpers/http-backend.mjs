@@ -5,11 +5,6 @@
  * Uses synchronous thenables so legacy Karma-style flush() ordering holds.
  */
 
-// Use real Promises so transport .then().catch() chains work correctly
-function syncThenable(val) {
-  return Promise.resolve(val);
-}
-
 function jsonEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -88,8 +83,9 @@ function urlMatches(matcher, url) {
 
 export function createHttpBackend() {
   const expectations = [];
+  const elementCtor = globalThis.Element;
   let origFetch = globalThis.fetch;
-  let origAppend = typeof Element !== 'undefined' ? Element.prototype.appendChild : null;
+  let origAppend = elementCtor ? elementCtor.prototype.appendChild : null;
   let fetchPatched = false;
   let appendPatched = false;
 
@@ -139,7 +135,7 @@ export function createHttpBackend() {
 
     if (origAppend && !appendPatched) {
       appendPatched = true;
-      Element.prototype.appendChild = function (node) {
+      elementCtor.prototype.appendChild = function (node) {
         if (node && node.tagName === 'SCRIPT' && node.src) {
           const src = node.src;
           const exp = dequeue();
@@ -167,7 +163,7 @@ export function createHttpBackend() {
       globalThis.fetch = origFetch;
     }
     if (appendPatched && origAppend) {
-      Element.prototype.appendChild = origAppend;
+      elementCtor.prototype.appendChild = origAppend;
       appendPatched = false;
     }
     fetchPatched = false;

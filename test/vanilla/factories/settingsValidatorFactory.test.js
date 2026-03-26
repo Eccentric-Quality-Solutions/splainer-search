@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import SettingsValidatorFactory from '../../../factories/settingsValidatorFactory.js';
-import { createFieldSpec } from '../../../services/fieldSpecSvc.js';
 
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);

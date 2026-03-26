@@ -1391,4 +1391,776 @@ describe('Service: searchSvc: ElasticSearch', function () {
       expect(renderedTemplateJson).toEqual(mockTemplateResults);
     });
   });
+
+  describe('majorVersion', function () {
+    it('returns parsed int when config.version is set', function () {
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        mockEsParams,
+        mockQueryText,
+        { version: '7.10' },
+        'es'
+      );
+      expect(searcher.majorVersion()).toBe(7);
+    });
+
+    it('returns parsed int for single digit version', function () {
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        mockEsParams,
+        mockQueryText,
+        { version: '5.0' },
+        'es'
+      );
+      expect(searcher.majorVersion()).toBe(5);
+    });
+
+    it('returns null when config.version is null', function () {
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        mockEsParams,
+        mockQueryText,
+        { version: null },
+        'es'
+      );
+      expect(searcher.majorVersion()).toBe(null);
+    });
+
+    it('returns null when config.version is empty string', function () {
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        mockEsParams,
+        mockQueryText,
+        { version: '' },
+        'es'
+      );
+      expect(searcher.majorVersion()).toBe(null);
+    });
+  });
+
+  describe('isTemplateCall', function () {
+    it('returns true when args has id property', function () {
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        { id: 'my-template', params: { q: 'test' } },
+        mockQueryText,
+        {},
+        'es'
+      );
+      expect(searcher.isTemplateCall(searcher.args)).toBe(true);
+    });
+
+    it('returns false when args has no id', function () {
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        mockEsParams,
+        mockQueryText,
+        {},
+        'es'
+      );
+      expect(searcher.isTemplateCall(searcher.args)).toBe(false);
+    });
+  });
+
+  describe('template call search behavior', function () {
+    it('adds /template to pathname and removes _source and highlight from queryDsl', async function () {
+      var templateParams = {
+        id: 'my-template',
+        params: { search_query: 'test' },
+      };
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        templateParams,
+        mockQueryText,
+        {},
+        'es'
+      );
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockES7Results),
+      });
+
+      await searcher.search();
+
+      var calledUrl = mockFetch.mock.calls[0][0];
+      expect(calledUrl).toContain('/template');
+
+      var body = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(body._source).toBeUndefined();
+      expect(body.highlight).toBeUndefined();
+    });
+  });
+
+  describe('network error handling', function () {
+    beforeEach(function () {
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        mockEsParams,
+        mockQueryText,
+        {},
+        'es'
+      );
+    });
+
+    it('sets inError on network failure and returns rejection with CORS message', async function () {
+      mockFetch.mockRejectedValue(new Error('Failed to fetch'));
+
+      try {
+        await searcher.search();
+        expect(true).toBe(false);
+      } catch (msg) {
+        expect(searcher.inError).toBe(true);
+        expect(msg.searchError).toContain('CORS');
+        expect(msg.searchError).toContain('Network Error');
+      }
+    });
+
+    it('returns rejection with formatted error including status and data.error on HTTP 400', async function () {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 400,
+        statusText: 'Bad Request',
+        json: () => Promise.resolve({ error: { reason: 'parsing exception' } }),
+      });
+
+      try {
+        await searcher.search();
+        expect(true).toBe(false);
+      } catch (msg) {
+        expect(msg.searchError).toContain('HTTP Error: 400');
+        expect(msg.searchError).toContain('parsing exception');
+      }
+    });
+
+    it('returns rejection on shard failures with HTTP 200', async function () {
+      var shardFailureResponse = {
+        hits: {
+          total: { value: 0, relation: 'eq' },
+          max_score: 0,
+          hits: [],
+        },
+        _shards: {
+          total: 2,
+          successful: 1,
+          failed: 1,
+          failures: [{ reason: 'shard error detail' }],
+        },
+      };
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(shardFailureResponse),
+      });
+
+      try {
+        await searcher.search();
+        expect(true).toBe(false);
+      } catch (msg) {
+        expect(msg.searchError).toContain('shard error detail');
+      }
+    });
+  });
+
+  describe('renderTemplate success', function () {
+    it('sets renderedTemplateJson on success', async function () {
+      var templateParams = {
+        id: 'my-template',
+        params: { q: 'test' },
+      };
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        templateParams,
+        mockQueryText,
+        {},
+        'es'
+      );
+
+      var templateOutput = { template_output: { query: { match_all: {} } } };
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(templateOutput),
+      });
+
+      await searcher.renderTemplate();
+      expect(searcher.renderedTemplateJson).toEqual(templateOutput);
+    });
+  });
+
+  describe('POST request includes _source in body', function () {
+    it('includes _source field list in request body for POST requests', async function () {
+      mockFieldSpec = createFieldSpec('title description');
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        mockEsParams,
+        mockQueryText,
+        { apiMethod: 'POST' },
+        'es'
+      );
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockES7Results),
+      });
+
+      await searcher.search();
+
+      var body = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(body._source).toEqual(['id', 'title', 'description']);
+    });
+  });
+
+  describe('paging with template call', function () {
+    it('puts from/size in params sub-object for template calls', async function () {
+      var templateParams = {
+        id: 'my-template',
+        params: { search_query: 'test' },
+      };
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        templateParams,
+        mockQueryText,
+        {},
+        'es'
+      );
+
+      // First search to set numFound
+      var response = {
+        hits: {
+          total: { value: 30, relation: 'eq' },
+          max_score: 1.0,
+          hits: [
+            { _index: 'i', _id: '1', _score: 1.0, _source: { field: 'v', field1: 'v1' } },
+          ],
+        },
+      };
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(response),
+      });
+
+      await searcher.search();
+
+      var nextSearcher = searcher.pager();
+      expect(nextSearcher).not.toBe(null);
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(response),
+      });
+
+      await nextSearcher.search();
+
+      var body = JSON.parse(mockFetch.mock.calls[1][1].body);
+      expect(body.params.from).toEqual(10);
+      expect(body.params.size).toEqual(10);
+      expect(body.from).toBeUndefined();
+      expect(body.size).toBeUndefined();
+    });
+  });
+
+  describe('explainOther', function () {
+    it('creates new searcher, searches, then explains each doc', async function () {
+      searcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        mockEsParams,
+        mockQueryText,
+        { version: '5.0' },
+        'es'
+      );
+
+      var otherResponse = {
+        hits: {
+          total: 1,
+          max_score: 1.0,
+          hits: [
+            {
+              _index: 'statedecoded',
+              _type: 'law',
+              _id: 'doc1',
+              _score: 2.0,
+              _source: { field: 'val', field1: 'val1' },
+            },
+          ],
+        },
+      };
+
+      var explainResponse = {
+        matched: true,
+        explanation: {
+          value: 2.0,
+          description: 'weight(text:other in 0)',
+          details: [],
+        },
+      };
+
+      // search call
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(otherResponse),
+      });
+      // explain call for the one doc
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(explainResponse),
+      });
+
+      await searcher.explainOther('other query');
+
+      expect(searcher.numFound).toBe(1);
+      expect(searcher.docs.length).toBe(1);
+      // 1 search + 1 explain
+      expect(mockFetch.mock.calls.length).toBe(2);
+    });
+
+    it('explainOther explains multiple docs individually', async function () {
+      var searchResponse = {
+        hits: {
+          total: { value: 3, relation: 'eq' },
+          max_score: 1.0,
+          hits: [
+            { _index: 'idx', _type: '_doc', _id: 'a', _score: 3.0, _source: { field: 'val1' } },
+            { _index: 'idx', _type: '_doc', _id: 'b', _score: 2.0, _source: { field: 'val2' } },
+            { _index: 'idx', _type: '_doc', _id: 'c', _score: 1.0, _source: { field: 'val3' } },
+          ],
+        },
+      };
+
+      var makeExplainResponse = function (id) {
+        return {
+          _index: 'idx',
+          _type: '_doc',
+          _id: id,
+          matched: true,
+          explanation: { value: 1.0, description: 'explain for ' + id, details: [] },
+        };
+      };
+
+      // First call: the search itself
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(searchResponse),
+      });
+      // Then one explain call per doc (3 docs)
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(makeExplainResponse('a')),
+      });
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(makeExplainResponse('b')),
+      });
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(makeExplainResponse('c')),
+      });
+
+      await searcher.explainOther('other query');
+
+      expect(searcher.numFound).toBe(3);
+      expect(searcher.docs.length).toBe(3);
+      // 1 search + 3 explain calls
+      expect(mockFetch.mock.calls.length).toBe(4);
+
+      // Verify explain calls went to _explain URLs
+      for (var i = 1; i <= 3; i++) {
+        var explainUrl = mockFetch.mock.calls[i][0];
+        expect(explainUrl).toContain('_explain');
+      }
+    });
+
+    it('explainOther passes pagerArgs to the other searcher', async function () {
+      var searchResponse = {
+        hits: {
+          total: { value: 1, relation: 'eq' },
+          max_score: 1.0,
+          hits: [
+            { _index: 'idx', _type: '_doc', _id: '1', _score: 1.0, _source: { field: 'v' } },
+          ],
+        },
+      };
+      var explainResponse = {
+        _index: 'idx',
+        _type: '_doc',
+        _id: '1',
+        matched: true,
+        explanation: { value: 1.0, description: 'test', details: [] },
+      };
+
+      // Manually set pagerArgs on the searcher
+      searcher.pagerArgs = { from: 10, size: 5 };
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(searchResponse),
+      });
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(explainResponse),
+      });
+
+      await searcher.explainOther('paged query');
+
+      // The search POST body should include pager from/size
+      var searchBody = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(searchBody.from).toBe(10);
+      expect(searchBody.size).toBe(5);
+    });
+
+    it('explainOther uses the other query text, not the original', async function () {
+      var searchResponse = {
+        hits: {
+          total: { value: 1, relation: 'eq' },
+          max_score: 1.0,
+          hits: [
+            { _index: 'idx', _type: '_doc', _id: '1', _score: 1.0, _source: { field: 'v' } },
+          ],
+        },
+      };
+      var explainResponse = {
+        _index: 'idx',
+        _type: '_doc',
+        _id: '1',
+        matched: true,
+        explanation: { value: 1.0, description: 'test', details: [] },
+      };
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(searchResponse),
+      });
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(explainResponse),
+      });
+
+      await searcher.explainOther('completely different query');
+
+      // The search body should have the other query text substituted
+      var searchBody = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(searchBody.query.term.text).toBe('completely different query');
+    });
+
+    it('explain sends query DSL query to the explain endpoint', async function () {
+      // First do a search to populate queryDsl
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockES7Results),
+      });
+      await searcher.search();
+
+      var doc = searcher.docs[0];
+      mockFetch.mockReset();
+
+      var explainResponse = {
+        _index: 'statedecoded',
+        _type: '_doc',
+        _id: doc._id,
+        matched: true,
+        explanation: { value: 5.0, description: 'sum of:', details: [] },
+      };
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(explainResponse),
+      });
+
+      var result = await searcher.explain(doc);
+
+      // Verify the explain URL contains _explain
+      var explainUrl = mockFetch.mock.calls[0][0];
+      expect(explainUrl).toContain('_explain');
+
+      // Verify it POSTed the query
+      var callOpts = mockFetch.mock.calls[0][1];
+      expect(callOpts.method).toBe('POST');
+      var body = JSON.parse(callOpts.body);
+      expect(body.query).toBeDefined();
+
+      // Verify Content-Type header was set
+      expect(callOpts.headers['Content-Type']).toBe('application/json');
+
+      // Result should be an EsDoc with the explanation
+      expect(result).toBeDefined();
+    });
+
+    it('explain returns doc with explDict from explanation response', async function () {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockES7Results),
+      });
+      await searcher.search();
+
+      var doc = searcher.docs[0];
+      mockFetch.mockReset();
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            _index: 'statedecoded',
+            _id: doc._id,
+            matched: true,
+            explanation: { value: 5.0, description: 'weight(text:foo)', details: [] },
+          }),
+      });
+
+      var result = await searcher.explain(doc);
+
+      // The result should have the explanation as its explDict
+      var explDict = result.options().explDict;
+      expect(explDict).toBeDefined();
+      expect(explDict.value).toBe(5.0);
+      expect(explDict.description).toBe('weight(text:foo)');
+    });
+
+    it('explain handles missing explanation field gracefully', async function () {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockES7Results),
+      });
+      await searcher.search();
+
+      var doc = searcher.docs[0];
+      mockFetch.mockReset();
+
+      // Response with no explanation field
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            _index: 'statedecoded',
+            _id: doc._id,
+            matched: false,
+          }),
+      });
+
+      var result = await searcher.explain(doc);
+      var explDict = result.options().explDict;
+      expect(explDict).toBeNull();
+    });
+  });
+
+  describe('renderTemplate', function () {
+    it('calls _render/template endpoint and stores result', async function () {
+      var templateResponse = {
+        template_output: {
+          query: { match: { title: 'rendered query' } },
+          size: 10,
+        },
+      };
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockES7Results),
+      });
+
+      // Create a template searcher
+      var templateSearcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        { id: 'my-template', params: { query_string: '#$query##' } },
+        mockQueryText,
+        {},
+        'es'
+      );
+
+      // First search to populate queryDsl
+      await templateSearcher.search();
+      mockFetch.mockReset();
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(templateResponse),
+      });
+
+      await templateSearcher.renderTemplate();
+
+      expect(templateSearcher.renderedTemplateJson).toEqual(templateResponse);
+
+      // Verify it called _render/template URL
+      var calledUrl = mockFetch.mock.calls[0][0];
+      expect(calledUrl).toContain('_render/template');
+    });
+
+    it('renderTemplate sends queryDsl as POST body', async function () {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockES7Results),
+      });
+
+      var templateSearcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        { id: 'my-template', params: { query_string: '#$query##' } },
+        mockQueryText,
+        {},
+        'es'
+      );
+
+      await templateSearcher.search();
+      mockFetch.mockReset();
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ template_output: {} }),
+      });
+
+      await templateSearcher.renderTemplate();
+
+      var callOpts = mockFetch.mock.calls[0][1];
+      expect(callOpts.method).toBe('POST');
+      var body = JSON.parse(callOpts.body);
+      // Template calls should remove _source and highlight
+      expect(body._source).toBeUndefined();
+      expect(body.highlight).toBeUndefined();
+      // But should keep the template id and params
+      expect(body.id).toBe('my-template');
+    });
+
+    it('renderTemplate sets inError on HTTP failure', async function () {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockES7Results),
+      });
+
+      var templateSearcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        { id: 'my-template', params: { query_string: '#$query##' } },
+        mockQueryText,
+        {},
+        'es'
+      );
+
+      await templateSearcher.search();
+      mockFetch.mockReset();
+
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        statusText: 'Bad Request',
+        json: () => Promise.resolve({ error: { reason: 'template not found' } }),
+      });
+
+      try {
+        await templateSearcher.renderTemplate();
+      } catch {
+        // expected
+      }
+
+      expect(templateSearcher.inError).toBe(true);
+    });
+
+    it('renderTemplate includes pagerArgs for template calls', async function () {
+      var bigResults = JSON.parse(JSON.stringify(mockES7Results));
+      bigResults.hits.total = { value: 100, relation: 'eq' };
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(bigResults),
+      });
+
+      var templateSearcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        { id: 'my-template', params: { query_string: '#$query##' }, pager: { from: 0, size: 5 } },
+        mockQueryText,
+        {},
+        'es'
+      );
+
+      await templateSearcher.search();
+
+      // Advance to page 2
+      var page2 = templateSearcher.pager();
+      expect(page2).not.toBeNull();
+
+      mockFetch.mockReset();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ template_output: {} }),
+      });
+
+      await page2.renderTemplate();
+
+      var body = JSON.parse(mockFetch.mock.calls[0][1].body);
+      // For template calls, from/size go into params
+      expect(body.params.from).toBeDefined();
+      expect(body.params.size).toBeDefined();
+    });
+
+    it('renderTemplate removes highlight when config.highlight is false', async function () {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockES7Results),
+      });
+
+      var noHlSearcher = createSearcher(
+        mockFieldSpec,
+        mockEsUrl,
+        { query: { match_all: {} } },
+        mockQueryText,
+        { highlight: false },
+        'es'
+      );
+
+      await noHlSearcher.search();
+      mockFetch.mockReset();
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ template_output: {} }),
+      });
+
+      await noHlSearcher.renderTemplate();
+
+      var body = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(body.highlight).toBeUndefined();
+    });
+  });
 });

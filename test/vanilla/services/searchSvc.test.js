@@ -127,7 +127,7 @@ describe('searchSvc', () => {
 
       try {
         await searcher.search();
-      } catch (e) {
+      } catch {
         // expected
       }
       expect(searcher.inError).toBe(true);

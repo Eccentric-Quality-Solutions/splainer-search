@@ -11,22 +11,35 @@ jobs:
     <<: *defaults
     steps:
       - checkout
+      - restore_cache:
+          keys:
+            - v2-npm-cache-{{ checksum "package-lock.json" }}
+            - v2-npm-cache-
 
-      - run: npm install
+      - run: npm ci
       - run:
           name: Install Playwright browsers
           command: npx playwright install chromium
+      - run:
+          name: Run lint
+          command: npm run lint
       - run:
           name: Run tests
           command: npm test
       - run:
           name: Run build
           command: npm run build
+      - run:
+          name: Verify package contents
+          command: npm run pack:check
+      - run:
+          name: Smoke test packed install
+          command: npm run pack:smoke
 
       - save_cache:
           paths:
-            - node_modules
-          key: v1-dependencies-{{ checksum "package.json" }}
+            - ~/.npm
+          key: v2-npm-cache-{{ checksum "package-lock.json" }}
 
       - persist_to_workspace:
           root: ~/repo

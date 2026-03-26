@@ -130,6 +130,26 @@ function hydrate(template, queryText, config) {
   return applyTemplating(template, parameters);
 }
 
+/**
+ * Replace query templates in args, with escaping for ES/Algolia/SearchAPI query DSL.
+ * Shared by esSearcherPreprocessorSvc, searchApiSearcherPreprocessorSvc, algoliaSearcherPreprocessorSvc.
+ */
+function replaceQuery(qOption, args, queryText) {
+  if (queryText instanceof Object) {
+    return queryText;
+  }
+  if (queryText) {
+    queryText = queryText.replace(/\\/g, '\\\\');
+    queryText = queryText.replace(/"/g, '\\"');
+  }
+  return hydrate(args, queryText, {
+    qOption: qOption,
+    encodeURI: false,
+    defaultKw: '\\"\\"',
+  });
+}
+
 export const queryTemplateSvc = {
   hydrate: hydrate,
+  replaceQuery: replaceQuery,
 };

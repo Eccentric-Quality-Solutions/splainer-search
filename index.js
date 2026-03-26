@@ -9,6 +9,10 @@ export { normalDocsSvc, createNormalDoc } from './services/normalDocsSvc.js';
 export { docResolverSvc } from './services/docResolverSvc.js';
 export { explainSvc, createExplain } from './services/explainSvc.js';
 
+// Explain extractors
+export { solrExplainExtractorSvc } from './services/solrExplainExtractorSvc.js';
+export { esExplainExtractorSvc } from './services/esExplainExtractorSvc.js';
+
 // URL services
 export { solrUrlSvc } from './services/solrUrlSvc.js';
 export { esUrlSvc } from './services/esUrlSvc.js';

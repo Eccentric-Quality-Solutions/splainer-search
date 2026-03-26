@@ -14,14 +14,9 @@ const Searcher = function (options) {
 Searcher.prototype = Object.create(SearcherFactory.prototype);
 Searcher.prototype.constructor = Searcher; // Reset the constructor
 
-Searcher.prototype.addDocToGroup = addDocToGroup;
 Searcher.prototype.pager = pager;
 Searcher.prototype.search = search;
 Searcher.prototype.getTransportParameters = getTransportParameters;
-
-function addDocToGroup(groupedBy, group, algoliaDoc) {
-  console.log('addDocToGroup');
-}
 
 // return a new searcher that will give you
 // the next page upon search(). To get the subsequent

@@ -14,13 +14,8 @@ const Searcher = function (options) {
 Searcher.prototype = Object.create(SearcherFactory.prototype);
 Searcher.prototype.constructor = Searcher; // Reset the constructor
 
-Searcher.prototype.addDocToGroup = addDocToGroup;
 Searcher.prototype.pager = pager;
 Searcher.prototype.search = search;
-
-function addDocToGroup(groupedBy, group, searchApiDoc) {
-  console.log('addDocToGroup');
-}
 
 // return a new searcher that will give you
 // the next page upon search(). To get the subsequent
@@ -44,17 +39,9 @@ function search() {
   const uri = esUrlSvc.parseUrl(self.url);
   const transport = transportSvc.getTransport({ apiMethod: apiMethod, proxyUrl: proxyUrl });
 
-  // maybe the url and the payload should be managed inside the transport?
-  // i don't like how it's not more seamless what to do on a GET and a POST
-  //if (apiMethod === 'GET') {
-  //  esUrlSvc.setParams(uri, self.args);
-  //}
-  // i don't like that we just ignroe the payload on a GET even though it is passed in.
   const payload = self.queryDsl;
-  //let baseUrl = solrUrlSvc.buildUrl(url, self.args);
   url = esUrlSvc.buildUrl(uri);
 
-  //baseUrl = queryTemplateSvc.hydrate(baseUrl, self.queryText, {encodeURI: true, defaultKw: '""'});
   self.inError = false;
 
   const headers = esUrlSvc.getHeaders(uri, self.config.customHeaders);

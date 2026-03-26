@@ -41,7 +41,6 @@ const buildCallUrl = function (searcher) {
   }
 
   if (config.escapeQuery) {
-    console.warn('SUSS_USE_OF_ESCAPING.  Are you sure?');
     queryText = solrUrlSvc.escapeUserQuery(queryText);
   }
 
@@ -70,8 +69,7 @@ function prepare(searcher) {
 
   searcher.callUrl = buildCallUrl(searcher);
 
-  searcher.linkUrl = searcher.callUrl.replace('wt=xml', 'wt=json');
-  searcher.linkUrl = searcher.linkUrl + '&indent=true&echoParams=all';
+  searcher.linkUrl = searcher.callUrl + '&indent=true&echoParams=all';
 }
 
 export const solrSearcherPreprocessorSvc = { prepare };

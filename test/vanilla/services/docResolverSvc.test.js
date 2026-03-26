@@ -335,14 +335,6 @@ describe('Service: docResolverSvc', function () {
       });
 
       it('gets all docs.length docs & values', async function () {
-        var expectedUrlParams = {
-          q: [
-            encodeURIComponent(
-              'id:(doc1 OR doc2 OR doc3 OR doc4 OR doc5 OR doc6 OR doc7 OR doc8 OR doc9 OR doc10 OR doc11 OR doc12 OR doc13 OR doc14 OR doc15 OR doc16 OR doc17 OR doc18 OR doc19 OR doc20)'
-            ),
-          ],
-        };
-
         mockFetch.mockResolvedValue({
           ok: true,
           status: 200,

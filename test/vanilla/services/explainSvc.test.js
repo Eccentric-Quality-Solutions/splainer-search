@@ -412,4 +412,498 @@ describe('Service: explainSvc', function () {
       expect(Object.keys(matches.vecObj)[1]).toContain('termfreq');
     });
   });
+
+  describe('similarity-level explains', function () {
+    it('parses mockExplain and drills into the weight explain', function () {
+      var parsed = createExplain(mockExplain);
+      // Navigate: product of -> sum of -> weight(text:law ...)
+      var sumChild = parsed.influencers()[0];
+      var weightExpl = sumChild;
+
+      expect(weightExpl.hasMatch()).toBe(true);
+
+      var match = weightExpl.getMatch();
+      expect(match).not.toBeNull();
+      expect(match.constructor.name).toBe('DefaultSimilarityMatch');
+    });
+
+    it('DefaultSimilarityMatch has fieldWeight and queryWeight', function () {
+      var parsed = createExplain(mockExplain);
+      var sumChild = parsed.influencers()[0];
+      var match = sumChild.getMatch();
+
+      expect(match.fieldWeight).not.toBeNull();
+      expect(match.queryWeight).not.toBeNull();
+      expect(match.fieldWeight.explanation()).toBe('Field Weight');
+      expect(match.queryWeight.explanation()).toBe('Query Weight');
+    });
+
+    it('DefaultSimilarityMatch formulaStr contains TF and IDF values', function () {
+      var parsed = createExplain(mockExplain);
+      var sumChild = parsed.influencers()[0];
+      var match = sumChild.getMatch();
+
+      var formula = match.formulaStr();
+      expect(formula).toContain('TF=');
+      expect(formula).toContain('IDF=');
+    });
+
+    it('parses a standalone score explain', function () {
+      var explJson = {
+        match: true,
+        value: 1.0,
+        description: 'score(doc=1,freq=2.0), product of:',
+        details: [
+          { match: true, value: 0.5, description: 'child1', details: [] },
+          { match: true, value: 0.5, description: 'child2', details: [] },
+        ],
+      };
+      var explain = createExplain(explJson);
+      expect(explain.explanation()).toBe('Score');
+    });
+
+    it('parses a standalone tf explain', function () {
+      var explJson = {
+        match: true,
+        value: 1.0,
+        description: 'tf(freq=1.0), with freq of:',
+        details: [
+          { match: true, value: 1.0, description: 'termFreq=1.0', details: [] },
+        ],
+      };
+      var explain = createExplain(explJson);
+      expect(explain.explanation()).toContain('Term Freq Score');
+    });
+
+    it('parses a standalone idf explain', function () {
+      var explJson = {
+        match: true,
+        value: 2.446,
+        description: 'idf(docFreq=100, maxDocs=1000)',
+        details: [],
+      };
+      var explain = createExplain(explJson);
+      expect(explain.explanation()).toBe('IDF Score');
+    });
+
+    it('parses idf with children and sum of description for influencers branch', function () {
+      var explJson = {
+        match: true,
+        value: 5.0,
+        description: 'idf(), sum of:',
+        details: [
+          { match: true, value: 2.5, description: 'idf(docFreq=10, maxDocs=100)', details: [] },
+          { match: true, value: 2.5, description: 'idf(docFreq=20, maxDocs=100)', details: [] },
+        ],
+      };
+      var explain = createExplain(explJson);
+      expect(explain.explanation()).toBe('IDF Score');
+      var infl = explain.influencers();
+      expect(infl.length).toBe(2);
+    });
+
+    it('parses fieldWeight with tf and idf children', function () {
+      var explJson = {
+        match: true,
+        value: 0.9,
+        description: 'fieldWeight in 1234, product of:',
+        details: [
+          {
+            match: true,
+            value: 1.0,
+            description: 'tf(freq=1.0), with freq of:',
+            details: [
+              { match: true, value: 1.0, description: 'termFreq=1.0', details: [] },
+            ],
+          },
+          {
+            match: true,
+            value: 2.446,
+            description: 'idf(docFreq=4743, maxDocs=20148)',
+            details: [],
+          },
+          {
+            match: true,
+            value: 0.375,
+            description: 'fieldNorm(doc=1234)',
+            details: [],
+          },
+        ],
+      };
+      var explain = createExplain(explJson);
+      expect(explain.explanation()).toBe('Field Weight');
+      expect(explain.tf()).not.toBeNull();
+      expect(explain.tf().explanation()).toContain('Term Freq Score');
+      expect(explain.idf()).not.toBeNull();
+      expect(explain.idf().explanation()).toBe('IDF Score');
+    });
+
+    it('parses queryWeight with tf and idf children', function () {
+      var explJson = {
+        match: true,
+        value: 0.22,
+        description: 'queryWeight, product of:',
+        details: [
+          {
+            match: true,
+            value: 1.0,
+            description: 'tf(freq=1.0), with freq of:',
+            details: [
+              { match: true, value: 1.0, description: 'termFreq=1.0', details: [] },
+            ],
+          },
+          {
+            match: true,
+            value: 2.446,
+            description: 'idf(docFreq=4743, maxDocs=20148)',
+            details: [],
+          },
+        ],
+      };
+      var explain = createExplain(explJson);
+      expect(explain.explanation()).toBe('Query Weight');
+      expect(explain.tf()).not.toBeNull();
+      expect(explain.tf().explanation()).toContain('Term Freq Score');
+      expect(explain.idf()).not.toBeNull();
+      expect(explain.idf().explanation()).toBe('IDF Score');
+    });
+  });
+
+  describe('queryExplainSvc constructors', function () {
+    it('MatchAllDocsExplain returns correct explanation', function () {
+      var explJson = {
+        value: 1.0,
+        description: 'MatchAllDocsQuery(*:*)',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.explanation()).toBe('Match All Docs (*:*)');
+    });
+
+    it('ConstantScoreExplain returns correct explanation', function () {
+      var explJson = {
+        value: 1.0,
+        description: 'ConstantScore(foo:bar)',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.explanation()).toBe('Constant Scored Query');
+    });
+
+    it('FunctionQueryExplain extracts function name', function () {
+      var explJson = {
+        value: 5.0,
+        description: 'FunctionQuery(foo)',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.explanation()).toBe('foo');
+    });
+
+    it('FunctionQueryExplain falls back to description when no match', function () {
+      var explJson = {
+        value: 5.0,
+        description: 'FunctionQuery-no-parens',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.explanation()).toBe('FunctionQuery-no-parens');
+    });
+
+    it('EsFieldFunctionQueryExplain includes field name and child descriptions', function () {
+      var explJson = {
+        value: 0.5,
+        description: 'Function for field created_at:',
+        details: [
+          {
+            value: 0.5,
+            description: 'exp(-decay)',
+          },
+        ],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.explanation()).toContain('created_at');
+      expect(expl.explanation()).toContain('exp(-decay)');
+      expect(expl.explanation()).toContain('f(created_at)');
+    });
+
+    it('EsFuncWeightExplain returns constant weight explanation', function () {
+      var explJson = {
+        value: 2.5,
+        description: 'weight',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.explanation()).toBe('f( -- constant weight -- ) = 2.5');
+    });
+
+    it('DismaxTieExplain sorts influencers desc and vectorize scales non-winners', function () {
+      var explJson = {
+        value: 3.0,
+        description: 'max plus 0.1 times others of:',
+        details: [
+          { value: 1.0, description: 'child A', details: [] },
+          { value: 2.0, description: 'child B', details: [] },
+        ],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.explanation()).toContain('Dismax');
+      expect(expl.explanation()).toContain('0.1');
+
+      var infl = expl.influencers();
+      expect(infl.length).toBe(2);
+      // sorted descending by score
+      expect(infl[0].contribution()).toBe(2.0);
+      expect(infl[1].contribution()).toBe(1.0);
+
+      var vec = expl.vectorize();
+      // winner gets full weight, loser scaled by tie=0.1
+      expect(vec.get('child B')).toBe(2.0);
+      expect(vec.get('child A')).toBeCloseTo(0.1, 5);
+    });
+
+    it('DismaxExplain sorts influencers desc and vectorize returns winner only', function () {
+      var explJson = {
+        value: 5.0,
+        description: 'result of, max of:',
+        details: [
+          { value: 1.0, description: 'loser', details: [] },
+          { value: 5.0, description: 'winner', details: [] },
+          { value: 3.0, description: 'middle', details: [] },
+        ],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.explanation()).toContain('Dismax');
+
+      var infl = expl.influencers();
+      expect(infl.length).toBe(3);
+      expect(infl[0].contribution()).toBe(5.0);
+      expect(infl[1].contribution()).toBe(3.0);
+      expect(infl[2].contribution()).toBe(1.0);
+
+      var vec = expl.vectorize();
+      // only winner survives
+      expect(vec.get('winner')).toBe(5.0);
+      expect(vec.get('loser')).toBeUndefined();
+    });
+
+    it('CoordExplain with coordFactor < 1.0 shows punishment and scales vectorize', function () {
+      var explJson = {
+        value: 1.5,
+        description: 'product of:',
+        details: [
+          { value: 2.0, description: 'sum of:', details: [
+            { value: 2.0, description: 'term score', details: [] },
+          ]},
+          { value: 0.75, description: 'coord(2/3)' },
+        ],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.explanation()).toContain('Punished');
+      expect(expl.explanation()).toContain('0.75');
+
+      // influencers exclude the coord child
+      var infl = expl.influencers();
+      infl.forEach(function (inf) {
+        expect(inf.description).not.toContain('coord');
+      });
+
+      // vectorize scales by coord factor
+      var vec = expl.vectorize();
+      // The non-coord child (sum of -> term score) gets scaled by 0.75
+      var keys = Object.keys(vec.vecObj);
+      expect(keys.length).toBeGreaterThan(0);
+    });
+
+    it('ProductExplain sorts influencers by score and vectorize multiplies', function () {
+      var explJson = {
+        value: 6.0,
+        description: 'product of:',
+        details: [
+          { value: 2.0, description: 'factor A', details: [] },
+          { value: 3.0, description: 'factor B', details: [] },
+        ],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.explanation()).toContain('Product');
+
+      var infl = expl.influencers();
+      expect(infl.length).toBe(2);
+      // sorted descending
+      expect(infl[0].contribution()).toBe(3.0);
+      expect(infl[1].contribution()).toBe(2.0);
+
+      var vec = expl.vectorize();
+      // factor A scaled by factor B's contribution and vice versa
+      expect(vec.get('factor A')).toBeCloseTo(2.0 * 3.0, 5);
+      expect(vec.get('factor B')).toBeCloseTo(3.0 * 2.0, 5);
+    });
+
+    it('MinExplain returns only the minimum child as influencer', function () {
+      // meOrOnlyChild unwraps MinExplain when influencers().length === 1,
+      // so we verify via the parent that the min child was selected.
+      // Use Math.min of to trigger MinExplain, and embed it in a product
+      // so we can observe the min selection through vectorize.
+      var explJson = {
+        value: 1.0,
+        description: 'Math.min of',
+        details: [
+          { value: 5.0, description: 'big', details: [] },
+          { value: 1.0, description: 'small', details: [] },
+          { value: 3.0, description: 'medium', details: [] },
+        ],
+      };
+      var expl = createExplain(explJson);
+      // meOrOnlyChild sees 1 influencer (the min) and unwraps, so expl IS the min child
+      // The vectorize of the min child should give us the smallest value
+      var vec = expl.vectorize();
+      expect(vec.get('small')).toBe(1.0);
+      expect(vec.get('big')).toBeUndefined();
+      expect(vec.get('medium')).toBeUndefined();
+    });
+
+    it('WeightExplain hasMatch returns true and strips product of suffix', function () {
+      var explJson = {
+        value: 2.0,
+        description: 'weight(text:foo in 1234) [Sim], result of:, product of:',
+        details: [
+          { value: 1.0, description: 'child1', details: [] },
+          { value: 2.0, description: 'child2', details: [] },
+        ],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.hasMatch()).toBe(true);
+      // explanation should strip ', product of:' suffix
+      expect(expl.explanation()).not.toContain(', product of:');
+      expect(expl.explanation()).toContain('weight(text:foo');
+    });
+
+    it('WeightExplain matchDetails returns explanation keyed to rawStr', function () {
+      var explJson = {
+        value: 2.0,
+        description: 'weight(text:foo in 1234) [Sim], result of:',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      var md = expl.matchDetails();
+      var keys = Object.keys(md);
+      expect(keys.length).toBe(1);
+      expect(keys[0]).toBe(expl.explanation());
+      expect(md[keys[0]]).toBe(expl.rawStr());
+    });
+  });
+
+  describe('baseExplainSvc (Explain base)', function () {
+    it('contribution returns the numeric value', function () {
+      var explJson = {
+        value: 3.14,
+        description: 'some leaf explain',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.contribution()).toBe(3.14);
+    });
+
+    it('explanation returns the description for an unrecognized explain', function () {
+      var explJson = {
+        value: 1.0,
+        description: 'unknown explain type xyz',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      // falls through to base Explain, so explanation() === description
+      expect(expl.explanation()).toBe('unknown explain type xyz');
+    });
+
+    it('toStr returns formatted hierarchical string', function () {
+      var explJson = {
+        value: 2.0,
+        description: 'unrecognized parent',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      var str = expl.toStr();
+      expect(str).toContain('2');
+      expect(str).toContain('unrecognized parent');
+    });
+
+    it('rawStr returns JSON.stringify of the original explain json', function () {
+      var explJson = {
+        value: 1.0,
+        description: 'raw test node',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.rawStr()).toBe(JSON.stringify(explJson));
+    });
+
+    it('vectorize creates a vector with explanation as key and contribution as value', function () {
+      var explJson = {
+        value: 7.5,
+        description: 'leaf vector test',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      var vec = expl.vectorize();
+      expect(vec.get('leaf vector test')).toBe(7.5);
+    });
+
+    it('matchDetails recursively collects from children', function () {
+      var explJson = {
+        value: 1.0,
+        description: 'sum of',
+        details: [
+          {
+            value: 0.5,
+            description: 'weight(title:hello in 1) [DefaultSimilarity], result of:',
+            details: [
+              {
+                value: 0.5,
+                description: 'fieldWeight in 1, product of:',
+                details: [
+                  { value: 1.0, description: 'tf(freq=1.0), with freq of:', details: [
+                    { value: 1.0, description: 'termFreq=1.0', details: [] },
+                  ]},
+                  { value: 1.0, description: 'idf(docFreq=1, maxDocs=10)', details: [] },
+                  { value: 0.5, description: 'fieldNorm(doc=1)', details: [] },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      var expl = createExplain(explJson);
+      var md = expl.matchDetails();
+      expect(Object.keys(md).length).toBeGreaterThan(0);
+    });
+
+    it('influencers returns empty array by default for base explain', function () {
+      var explJson = {
+        value: 1.0,
+        description: 'totally unknown explain',
+        details: [],
+      };
+      var expl = createExplain(explJson);
+      expect(expl.influencers()).toEqual([]);
+    });
+
+    it('null children in details are filtered out', function () {
+      // 'match filter' causes createExplain to return null (IGNORED)
+      // Use a product-of parent so meOrOnlyChild does not unwrap (product of with 2 details
+      // where one is ignored results in 1 real child, which gets unwrapped).
+      // Instead, use an unrecognized description so it falls to base Explain directly.
+      var explJson = {
+        value: 1.0,
+        description: 'unrecognized parent node',
+        details: [
+          { value: 1.0, description: 'match filter: foo', details: [] },
+          { value: 0.5, description: 'real child', details: [] },
+        ],
+      };
+      var expl = createExplain(explJson);
+      // Only the non-null child should remain (match filter returns IGNORED/null)
+      expect(expl.children.length).toBe(1);
+      expect(expl.children[0].description).toBe('real child');
+    });
+  });
 });

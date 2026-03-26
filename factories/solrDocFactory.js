@@ -39,8 +39,6 @@ function SolrDocFactory() {
    * Builds Solr URL for a single Solr document.
    */
   const buildDocUrl = function (fieldList, url, idField, docId) {
-    // SUSS_USE_OF_ESCAPING.  Going to disable this and see what happens.
-    //let escId = encodeURIComponent(solrUrlSvc.escapeUserQuery(docId));
     const escId = encodeURIComponent(docId);
 
     const urlArgs = {

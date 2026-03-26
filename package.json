@@ -3,6 +3,15 @@
   "version": "3.0.0",
   "type": "module",
   "main": "index.js",
+  "files": [
+    "index.js",
+    "factories/",
+    "services/",
+    "values/",
+    "splainer-search.js",
+    "splainer-search.js.map",
+    "splainer-search.min.js"
+  ],
   "authors": [
     "Doug Turnbull <dturnbull@opensourceconnections.com>",
     "Youssef Chaker <ychaker@opensourceconnections.com>"
@@ -25,6 +34,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@stryker-mutator/core": "^9.6.0",
+    "@stryker-mutator/vitest-runner": "^9.6.0",
     "@vitest/browser-playwright": "^4.1.1",
     "esbuild": "^0.27.0",
     "eslint": "^9.39.4",
@@ -47,7 +58,13 @@
     "format:check": "prettier --check \"**/*.{js,cjs,mjs}\"",
     "format:all": "prettier --write .",
     "format:check:all": "prettier --check .",
-    "build": "node scripts/build-bundle.mjs"
+    "build": "node scripts/build-bundle.mjs",
+    "pack:check": "node scripts/verify-package.mjs",
+    "pack:smoke": "node scripts/smoke-packed-install.mjs",
+    "prepack": "npm run build",
+    "mutate": "stryker run",
+    "mutate:incremental": "stryker run --incremental",
+    "mutate:force": "stryker run --incremental --force"
   },
   "repository": {
     "type": "git",

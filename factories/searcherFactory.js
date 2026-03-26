@@ -26,4 +26,26 @@ const SearcherFactory = function (options, preprocessor) {
   preprocessor.prepare(self);
 };
 
+SearcherFactory.prototype.addDocToGroup = function (groupedBy, group, doc) {
+  const self = this;
+
+  if (!self.grouped.hasOwnProperty(groupedBy)) {
+    self.grouped[groupedBy] = [];
+  }
+
+  let found = null;
+  self.grouped[groupedBy].forEach(function (groupedDocs) {
+    if (groupedDocs.value === group && !found) {
+      found = groupedDocs;
+    }
+  });
+
+  if (!found) {
+    found = { docs: [], value: group };
+    self.grouped[groupedBy].push(found);
+  }
+
+  found.docs.push(doc);
+};
+
 export default SearcherFactory;

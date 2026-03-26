@@ -40,6 +40,7 @@ export default [
       'node_modules/**',
       'bower_components/**',
       'coverage/**',
+      '.stryker-tmp/**',
       'splainer-search.js',
       'splainer-search.js.map',
       'splainer-search.min.js',
@@ -111,6 +112,14 @@ export default [
         },
       ],
       'no-useless-escape': 'off',
+    },
+  },
+
+  {
+    files: ['test/mock/bigHonkinExplain.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
     },
   },
 

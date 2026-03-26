@@ -14,32 +14,8 @@ const Searcher = function (options) {
 Searcher.prototype = Object.create(SearcherFactory.prototype);
 Searcher.prototype.constructor = Searcher; // Reset the constructor
 
-Searcher.prototype.addDocToGroup = addDocToGroup;
 Searcher.prototype.pager = pager;
 Searcher.prototype.search = search;
-
-function addDocToGroup(groupedBy, group, vectaraDoc) {
-  /*jslint validthis:true*/
-  const self = this;
-
-  if (!self.grouped.hasOwnProperty(groupedBy)) {
-    self.grouped[groupedBy] = [];
-  }
-
-  let found = null;
-  self.grouped[groupedBy].forEach(function (groupedDocs) {
-    if (groupedDocs.value === group && !found) {
-      found = groupedDocs;
-    }
-  });
-
-  if (!found) {
-    found = { docs: [], value: group };
-    self.grouped[groupedBy].push(found);
-  }
-
-  found.docs.push(vectaraDoc);
-}
 
 // return a new searcher that will give you
 // the next page upon search(). To get the subsequent

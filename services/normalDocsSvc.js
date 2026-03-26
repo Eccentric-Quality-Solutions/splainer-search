@@ -225,8 +225,8 @@ const snippitable = function (doc) {
   const aDoc = doc.doc;
 
   const lastSubSnips = {};
-  const lastHlPre = null;
-  const lastHlPost = null;
+  let lastHlPre = null;
+  let lastHlPost = null;
 
   doc.getHighlightedTitle = function (hlPre, hlPost) {
     return doc.title
@@ -248,6 +248,8 @@ const snippitable = function (doc) {
           lastSubSnips[subFieldName] = snip;
         }
       });
+      lastHlPre = hlPre;
+      lastHlPost = hlPost;
     }
     return lastSubSnips;
   };

@@ -21,10 +21,6 @@ function buildMockResults(howMany) {
   return results;
 }
 
-function deepEqual(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
 describe('Service: transport: es bulk transport', function () {
   beforeEach(async function () {
     vi.useFakeTimers();

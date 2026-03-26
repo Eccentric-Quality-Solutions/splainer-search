@@ -15,34 +15,10 @@ const Searcher = function (options) {
 Searcher.prototype = Object.create(SearcherFactory.prototype);
 Searcher.prototype.constructor = Searcher; // Reset the constructor
 
-Searcher.prototype.addDocToGroup = addDocToGroup;
 Searcher.prototype.pager = pager;
 Searcher.prototype.search = search;
 Searcher.prototype.explainOther = explainOther;
 Searcher.prototype.queryDetails = {};
-
-function addDocToGroup(groupedBy, group, solrDoc) {
-  /*jslint validthis:true*/
-  const self = this;
-
-  if (!self.grouped.hasOwnProperty(groupedBy)) {
-    self.grouped[groupedBy] = [];
-  }
-
-  let found = null;
-  self.grouped[groupedBy].forEach(function (groupedDocs) {
-    if (groupedDocs.value === group && !found) {
-      found = groupedDocs;
-    }
-  });
-
-  if (!found) {
-    found = { docs: [], value: group };
-    self.grouped[groupedBy].push(found);
-  }
-
-  found.docs.push(solrDoc);
-}
 
 // return a new searcher that will give you
 // the next page upon search(). To get the subsequent
@@ -307,7 +283,6 @@ function explainOther(otherQuery, fieldSpec, defType) {
   /*jslint validthis:true*/
   const self = this;
 
-  // let args = JSON.parse(JSON.stringify(self.args));
   self.args.explainOther = [otherQuery];
   solrSearcherPreprocessorSvc.prepare(self);
 

@@ -94,7 +94,7 @@ const EsFieldFunctionQueryExplain = function (explJson) {
 };
 
 const MinExplain = function () {
-  this.realExplaination = 'Minimum Of:';
+  this.realExplanation = 'Minimum Of:';
 
   this.influencers = function () {
     const infl = shallowArrayCopy(this.children);
