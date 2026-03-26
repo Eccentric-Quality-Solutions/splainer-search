@@ -1,7 +1,5 @@
 'use strict';
 
-import URI from 'urijs';
-
 /**
  *
  * This service is compatible with Elasticsearch versions 7+ and OpenSearch.
@@ -30,15 +28,22 @@ function fixURLProtocol(url) {
  */
 function parseUrl(url) {
   url = fixURLProtocol(url);
-  const a = new URI(url);
+  const a = new URL(url);
+
+  // Extract the raw query string manually instead of using URL.search,
+  // which percent-encodes characters like spaces. Strip any fragment.
+  const qIndex = url.indexOf('?');
+  const hashIndex = url.indexOf('#', qIndex === -1 ? 0 : qIndex);
+  const queryEnd = hashIndex !== -1 ? hashIndex : url.length;
+  const rawQuery = qIndex !== -1 ? url.substring(qIndex + 1, queryEnd) : '';
 
   const esUri = {
-    protocol: a.protocol(),
-    host: a.host(),
-    pathname: a.pathname(),
-    username: a.username(),
-    password: a.password(),
-    query: a.query(),
+    protocol: a.protocol.replace(':', ''),
+    host: a.host,
+    pathname: a.pathname,
+    username: a.username,
+    password: a.password,
+    query: rawQuery,
   };
 
   if (esUri.pathname.endsWith('/')) {

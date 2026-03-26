@@ -50,7 +50,7 @@ const WeightExplain = function (explJson) {
 
   this.getMatch = function () {
     // Match has lots of goodies based on similarity used
-    if (this.description.hasSubstr('DefaultSimilarity')) {
+    if (this.description.includes('DefaultSimilarity')) {
       return new DefaultSimilarityMatch(this.children);
     }
     return null;
@@ -119,7 +119,7 @@ const CoordExplain = function (explJson, coordFactor) {
     this.influencers = function () {
       const infl = [];
       for (let i = 0; i < this.children.length; i++) {
-        if (this.children[i].description.hasSubstr('coord')) {
+        if (this.children[i].description.includes('coord')) {
           continue;
         } else {
           infl.push(this.children[i]);

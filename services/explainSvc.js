@@ -2,7 +2,6 @@
 
 // Factory for explains
 // really ties the room together
-import './stringPatch.js';
 import { baseExplainSvc } from './baseExplainSvc.js';
 import { queryExplainSvc } from './queryExplainSvc.js';
 import { simExplainSvc } from './simExplainSvc.js';
@@ -123,8 +122,8 @@ const createExplain = function (explJson) {
       return IGNORED; // because Elasticsearch function queries always add 'queryBoost' of 1, even when boost not specified
     }
   } else if (
-    description.hasSubstr('constant score') &&
-    description.hasSubstr('no function provided')
+    description.includes('constant score') &&
+    description.includes('no function provided')
   ) {
     return IGNORED;
   } else if (description === 'weight') {
@@ -134,22 +133,22 @@ const createExplain = function (explJson) {
     const tie = parseFloat(tieMatch[1]);
     DismaxTieExplain.prototype = base;
     return new DismaxTieExplain(explJson, tie);
-  } else if (description.hasSubstr('max of')) {
+  } else if (description.includes('max of')) {
     DismaxExplain.prototype = base;
     return meOrOnlyChild(new DismaxExplain(explJson));
-  } else if (description.hasSubstr('sum of')) {
+  } else if (description.includes('sum of')) {
     SumExplain.prototype = base;
     return meOrOnlyChild(new SumExplain(explJson));
-  } else if (description.hasSubstr('Math.min of')) {
+  } else if (description.includes('Math.min of')) {
     MinExplain.prototype = base;
     return meOrOnlyChild(new MinExplain(explJson));
-  } else if (description.hasSubstr('min of')) {
+  } else if (description.includes('min of')) {
     MinExplain.prototype = base;
     return meOrOnlyChild(new MinExplain(explJson));
-  } else if (description.hasSubstr('score mode [multiply]')) {
+  } else if (description.includes('score mode [multiply]')) {
     ProductExplain.prototype = base;
     return meOrOnlyChild(new ProductExplain(explJson));
-  } else if (description.hasSubstr('product of')) {
+  } else if (description.includes('product of')) {
     let coordExpl = null;
     if (details.length === 2) {
       details.forEach(function (detail) {

@@ -24,14 +24,12 @@ Searcher.prototype.search = search;
 // Returns undefined instead of null (the convention used by other searchers).
 // Not fixing to avoid changing behavior for existing consumers.
 function pager() {
-  /*jslint validthis:true*/
-  console.log('Pager');
+  return null;
 }
 
 // search (execute the query) and produce results
 // to the returned future
 function search() {
-  /*jslint validthis:true*/
   const self = this;
   const apiMethod = self.config.apiMethod;
   const proxyUrl = self.config.proxyUrl;

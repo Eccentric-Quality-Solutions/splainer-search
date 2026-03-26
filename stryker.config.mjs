@@ -9,7 +9,6 @@ export default {
     'services/**/*.js',
     'factories/**/*.js',
     'values/**/*.js',
-    '!services/stringPatch.js', // polyfills, not worth mutating
   ],
   reporters: ['html', 'clear-text', 'progress'],
   htmlReporter: {
