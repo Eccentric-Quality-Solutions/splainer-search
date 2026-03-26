@@ -1,7 +1,5 @@
 'use strict';
 
-/*jslint latedef:false*/
-
 function DocFactory() {
   const Doc = function (doc, opts) {
     const self = this;
@@ -53,7 +51,6 @@ function DocFactory() {
   }
 
   function fieldsProperty() {
-    /*jslint validthis:true*/
     const self = this;
     return self[self.fieldsAttrName()];
   }

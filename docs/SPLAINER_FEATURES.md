@@ -1,6 +1,6 @@
 # Splainer — feature outline
 
-[Splainer](https://splainer.io) is a free relevance debugging tool from [Open Source Connections](https://opensourceconnections.com). It helps search engineers inspect queries, scores, and snippets without building custom UIs. This repository ships [**splainer-search**](https://www.npmjs.com/package/splainer-search), the AngularJS library that performs searches, normalizes results, and extracts explain and debug data for Splainer and for [Quepid](https://quepid.com).
+[Splainer](https://splainer.io) is a free relevance debugging tool from [Open Source Connections](https://opensourceconnections.com). It helps search engineers inspect queries, scores, and snippets without building custom UIs. This repository ships [**splainer-search**](https://www.npmjs.com/package/splainer-search), the vanilla JavaScript library that performs searches, normalizes results, and extracts explain and debug data for Splainer and for [Quepid](https://quepid.com).
 
 The list below describes **what Splainer is for** and **which behaviors are implemented in splainer-search** (and thus available to the Splainer UI). Splainer’s exact screens and toggles live in the Splainer application; this doc is the feature-oriented companion to the API-focused [README](../README.md).
 
@@ -56,7 +56,7 @@ The list below describes **what Splainer is for** and **which behaviors are impl
 ## Integration and operations
 
 - **Transports** — Solr via JSONP wrapper; ES/OS/Vectara and similar via HTTP + JSON (CORS). Custom headers (e.g. Vectara auth, Solr) are supported where applicable.
-- **Proxy** — `proxyUrl` in settings can route requests through an HTTP proxy (`httpProxyTransportFactory`), which integrates cleanly with hosted setups.
+- **Proxy** — `proxyUrl` in settings can route requests through an HTTP proxy (`transportSvc`), which integrates cleanly with hosted setups.
 - **Basic authentication** — Handled for non-JSONP paths via `Authorization` header; JSONP may embed credentials in the URL (browser limitations apply).
 - **Document resolver** — Look up documents by id (used for workflows like snapshot compare in Quepid; same resolver patterns support consistent behavior across tools).
 - **Engine version hints** — Elasticsearch/OpenSearch breaking parameter changes (e.g. `fields` vs `stored_fields`) are handled when you set `config.version`.

@@ -5,7 +5,7 @@ import { defaultSolrConfig } from '../values/defaultSolrConfig.js';
 import { queryTemplateSvc } from './queryTemplateSvc.js';
 
 const withoutUnsupported = function (argsToUse, sanitize) {
-  const argsRemoved = JSON.parse(JSON.stringify(argsToUse));
+  const argsRemoved = structuredClone(argsToUse);
   if (sanitize === true) {
     solrUrlSvc.removeUnsupported(argsRemoved);
   }

@@ -1,7 +1,5 @@
 'use strict';
 
-/*jslint latedef:false*/
-
 import { esUrlSvc } from '../services/esUrlSvc.js';
 import DocFactory from './docFactory.js';
 
@@ -14,12 +12,7 @@ function EsDocFactory() {
     const fp = self.fieldsProperty();
     Object.keys(fp).forEach(function (fieldName) {
       const fieldValue = fp[fieldName];
-      if (
-        fieldValue !== null &&
-        fieldValue !== undefined &&
-        fieldValue.constructor === Array &&
-        fieldValue.length === 1
-      ) {
+      if (Array.isArray(fieldValue) && fieldValue.length === 1) {
         self[fieldName] = fieldValue[0];
       } else {
         self[fieldName] = fieldValue;
@@ -33,7 +26,7 @@ function EsDocFactory() {
   };
 
   Doc.prototype = Object.create(DocFactory.prototype);
-  Doc.prototype.constructor = Doc; // Reset the constructor
+  Doc.prototype.constructor = Doc;
 
   Doc.prototype._url = _url;
   Doc.prototype.fieldsProperty = fieldsProperty;
@@ -43,7 +36,6 @@ function EsDocFactory() {
   Doc.prototype.highlight = highlight;
 
   function _url() {
-    /*jslint validthis:true*/
     const self = this;
     const doc = self.doc;
     const esurl = self.options().url;
@@ -53,20 +45,17 @@ function EsDocFactory() {
   }
 
   function fieldsProperty() {
-    /*jslint validthis:true*/
     const self = this;
     // Bracket notation: `_source` / `fields` are valid ES document property names
     return Object.assign({}, self['_source'], self['fields']);
   }
 
   function explain() {
-    /*jslint validthis:true*/
     const self = this;
     return self.options().explDict;
   }
 
   function snippet(docId, fieldName) {
-    /*jslint validthis:true*/
     const self = this;
 
     if (self.doc.hasOwnProperty('highlight')) {
@@ -79,7 +68,6 @@ function EsDocFactory() {
   }
 
   function origin() {
-    /*jslint validthis:true*/
     const self = this;
 
     // Usually you would return _source, but since we are specifying the
@@ -100,7 +88,6 @@ function EsDocFactory() {
   }
 
   function highlight(docId, fieldName, preText, postText) {
-    /*jslint validthis:true*/
     const self = this;
     const fieldValue = self.snippet(docId, fieldName);
 

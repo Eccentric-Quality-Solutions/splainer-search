@@ -1,8 +1,9 @@
 'use strict';
 
 /**
- * $httpBackend-compatible mock for Vitest browser tests (fetch + JSONP script tags).
- * Uses synchronous thenables so legacy Karma-style flush() ordering holds.
+ * HTTP mock for Vitest browser tests: intercepts `fetch` and `Element.appendChild` for JSONP.
+ * Returned object exposes `expectGET` / `expectPOST` / `expectJSONP` chains; `test/browser/setup.mjs`
+ * assigns it to `globalThis.splainerHttpMock` for specs.
  */
 
 function jsonEqual(a, b) {

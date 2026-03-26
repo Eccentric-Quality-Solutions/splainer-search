@@ -12,17 +12,12 @@ const Searcher = function (options) {
 };
 
 Searcher.prototype = Object.create(SearcherFactory.prototype);
-Searcher.prototype.constructor = Searcher; // Reset the constructor
+Searcher.prototype.constructor = Searcher;
 
 Searcher.prototype.pager = pager;
 Searcher.prototype.search = search;
 
-// return a new searcher that will give you
-// the next page upon search(). To get the subsequent
-// page, call pager on that searcher
-// NOTE: pre-existing issue -- pager is not implemented for SearchApi.
-// Returns undefined instead of null (the convention used by other searchers).
-// Not fixing to avoid changing behavior for existing consumers.
+// Pager is not implemented for SearchApi.
 function pager() {
   return null;
 }

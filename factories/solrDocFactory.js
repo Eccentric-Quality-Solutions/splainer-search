@@ -1,9 +1,8 @@
 'use strict';
 
-/*jslint latedef:false*/
-
 import DocFactory from './docFactory.js';
 import { solrUrlSvc } from '../services/solrUrlSvc.js';
+import { escapeHtml } from '../services/htmlUtils.js';
 
 function SolrDocFactory() {
   const Doc = function (doc, options) {
@@ -11,7 +10,7 @@ function SolrDocFactory() {
   };
 
   Doc.prototype = Object.create(DocFactory.prototype);
-  Doc.prototype.constructor = Doc; // Reset the constructor
+  Doc.prototype.constructor = Doc;
 
   Doc.prototype._url = _url;
   Doc.prototype.explain = explain;
@@ -19,25 +18,7 @@ function SolrDocFactory() {
   Doc.prototype.origin = origin;
   Doc.prototype.highlight = highlight;
 
-  const entityMap = {
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '\"': '&quot;',
-    "'": '&#39;',
-    '/': '&#x2F;',
-  };
-
-  const escapeHtml = function (string) {
-    return String(string).replace(/[&<>"'\/]/g, function (s) {
-      return entityMap[s];
-    });
-  };
-
-  /**
-   *
-   * Builds Solr URL for a single Solr document.
-   */
+  /** Builds a Solr GET URL for one document (id field + encoded id). */
   const buildDocUrl = function (fieldList, url, idField, docId) {
     const escId = encodeURIComponent(docId);
 
@@ -49,13 +30,11 @@ function SolrDocFactory() {
   };
 
   function _url(idField, docId) {
-    /*jslint validthis:true*/
     const self = this;
     return buildDocUrl(self.options().fieldList, self.options().url, idField, docId);
   }
 
   function explain(docId) {
-    /*jslint validthis:true*/
     const self = this;
 
     if (self.options().explDict.hasOwnProperty(docId)) {
@@ -66,7 +45,6 @@ function SolrDocFactory() {
   }
 
   function snippet(docId, fieldName) {
-    /*jslint validthis:true*/
     const self = this;
 
     if (self.options().hlDict.hasOwnProperty(docId)) {
@@ -79,13 +57,11 @@ function SolrDocFactory() {
   }
 
   function origin() {
-    /*jslint validthis:true*/
     const self = this;
-    return JSON.parse(JSON.stringify(self.doc));
+    return structuredClone(self.doc);
   }
 
   function highlight(docId, fieldName, preText, postText) {
-    /*jslint validthis:true*/
     const self = this;
     const fieldValue = self.snippet(docId, fieldName);
 

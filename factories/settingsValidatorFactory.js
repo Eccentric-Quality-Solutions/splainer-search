@@ -1,7 +1,5 @@
 'use strict';
 
-/*jslint latedef:false*/
-
 import { fieldSpecSvc } from '../services/fieldSpecSvc.js';
 import { searchSvc } from '../services/searchSvc.js';
 

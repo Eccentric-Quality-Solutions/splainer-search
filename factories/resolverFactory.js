@@ -1,7 +1,5 @@
 'use strict';
 
-/*jslint latedef:false*/
-
 import { searchSvc } from '../services/searchSvc.js';
 import { normalDocsSvc } from '../services/normalDocsSvc.js';
 
@@ -20,18 +18,8 @@ const Resolver = function (ids, settings, chunkSize) {
   self.fetchDocs = fetchDocs;
 
   if (self.settings.searchEngine === undefined || self.settings.searchEngine === 'solr') {
-    const escapeIds = function (ids) {
-      const newIds = [];
-      ids.forEach(function (id) {
-        // SUSS_USE_OF_ESCAPING.  Going to disable this and see what happens.
-        // newIds.push(solrUrlSvc.escapeUserQuery(id));
-        newIds.push(id);
-      });
-      return newIds;
-    };
-
     let allIdsLuceneQuery = self.fieldSpec.id + ':(';
-    allIdsLuceneQuery += escapeIds(ids).join(' OR ');
+    allIdsLuceneQuery += ids.join(' OR ');
     allIdsLuceneQuery += ')';
     self.queryText = allIdsLuceneQuery;
 
@@ -110,11 +98,8 @@ const Resolver = function (ids, settings, chunkSize) {
           return self.docs;
         })
         .catch(function (response) {
-          // NOTE: pre-existing issue -- this swallows the rejection by returning a value
-          // instead of Promise.reject(response). Callers see a resolved promise on failure.
-          // Not fixing to avoid changing behavior for existing consumers.
           console.debug('Failed to fetch docs');
-          return response;
+          return Promise.reject(response);
         });
     } else {
       const sliceIds = function (ids, chunkSize) {
@@ -127,24 +112,24 @@ const Resolver = function (ids, settings, chunkSize) {
         }
       };
 
-      return new Promise(function (resolve, reject) {
-        const promises = [];
-
-        sliceIds(ids, chunkSize).forEach(function (sliceOfIds) {
-          const resolver = new Resolver(sliceOfIds, settings);
-          promises.push(resolver.fetchDocs());
-        });
-
-        Promise.all(promises)
-          .then(function (docsChunk) {
-            self.docs = self.docs.concat.apply(self.docs, docsChunk);
-            resolve();
-          })
-          .catch(function (response) {
-            console.debug('Failed to fetch docs');
-            reject(response);
-          });
+      const promises = sliceIds(ids, chunkSize).map(function (sliceOfIds) {
+        const resolver = new Resolver(sliceOfIds, settings);
+        return resolver.fetchDocs();
       });
+
+      return Promise.all(promises)
+        .then(function (docsChunks) {
+          self.docs.length = 0;
+          docsChunks.forEach(function (chunk) {
+            chunk.forEach(function (doc) {
+              self.docs.push(doc);
+            });
+          });
+        })
+        .catch(function (response) {
+          console.debug('Failed to fetch docs');
+          return Promise.reject(response);
+        });
     }
   }
 };

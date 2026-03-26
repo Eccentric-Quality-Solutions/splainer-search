@@ -1,24 +1,10 @@
 'use strict';
 
-/**
- *
- * This service is compatible with Elasticsearch versions 7+ and OpenSearch.
- *
- */
+import { fixURLProtocol } from './urlUtils.js';
 
 /**
- *
- * private method fixURLProtocol
- * Adds 'http://' to the beginning of the URL if no protocol was specified.
- *
+ * URL helpers (used with Elasticsearch 7+ and OpenSearch).
  */
-const protocolRegex = /^https{0,1}\:/;
-function fixURLProtocol(url) {
-  if (!protocolRegex.test(url)) {
-    url = 'http://' + url;
-  }
-  return url;
-}
 
 /**
  *
@@ -89,10 +75,7 @@ function buildDocUrl(uri, doc, addExplain) {
 }
 
 /**
- *
- * Builds ES URL of the form [protocol]://[host][:port]/[index]/[type]/_explain/[id]
- * for an ES document.
- *
+ * Builds an _explain URL for a document.
  */
 function buildExplainUrl(uri, doc) {
   return buildDocUrl(uri, doc, true);
@@ -171,7 +154,7 @@ function getHeaders(uri, customHeaders) {
   customHeaders = customHeaders || '';
 
   if (customHeaders.length > 0) {
-    // TODO: Validate before saving? Or throw exception when this is called
+    // TODO: validate JSON / shape before assignment, or throw on invalid customHeaders (today we trust the caller).
     headers = JSON.parse(customHeaders);
   } else if (
     uri.username !== undefined &&
@@ -186,11 +169,7 @@ function getHeaders(uri, customHeaders) {
   return headers;
 }
 
-/**
- *
- * Removes any embedded user:password@ from a URL.
- *
- */
+/** Removes embedded user:password@ from a URL (basic auth in the authority). */
 function stripBasicAuth(url) {
   return url.replace(/(:\/\/)([^@]+)@/, '$1');
 }

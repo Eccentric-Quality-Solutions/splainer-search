@@ -10,25 +10,24 @@ import { esUrlSvc } from '../services/esUrlSvc.js';
 
 const Searcher = function (options) {
   SearcherFactory.call(this, options, solrSearcherPreprocessorSvc);
+  this.queryDetails = {};
 };
 
 Searcher.prototype = Object.create(SearcherFactory.prototype);
-Searcher.prototype.constructor = Searcher; // Reset the constructor
+Searcher.prototype.constructor = Searcher;
 
 Searcher.prototype.pager = pager;
 Searcher.prototype.search = search;
 Searcher.prototype.explainOther = explainOther;
-Searcher.prototype.queryDetails = {};
 
 // return a new searcher that will give you
 // the next page upon search(). To get the subsequent
 // page, call pager on that searcher ad infinidum
 function pager() {
-  /*jslint validthis:true*/
   const self = this;
   let start = 0;
   let rows = self.config.numberOfRows;
-  const nextArgs = JSON.parse(JSON.stringify(self.args));
+  const nextArgs = structuredClone(self.args);
 
   if (nextArgs.hasOwnProperty('rows') && nextArgs.rows !== null) {
     rows = parseInt(nextArgs.rows);
@@ -71,7 +70,6 @@ function pager() {
 // search (execute the query) and produce results
 // to the returned future
 function search() {
-  /*jslint validthis:true*/
   const self = this;
   let url = self.callUrl;
   self.inError = false;
@@ -280,7 +278,6 @@ function search() {
 } // end of search()
 
 function explainOther(otherQuery, fieldSpec, defType) {
-  /*jslint validthis:true*/
   const self = this;
 
   self.args.explainOther = [otherQuery];
@@ -334,11 +331,8 @@ function explainOther(otherQuery, fieldSpec, defType) {
       });
     })
     .catch(function (response) {
-      // NOTE: pre-existing issue -- this swallows the rejection by returning a value
-      // instead of Promise.reject(response). Callers see a resolved promise on failure.
-      // Not fixing to avoid changing behavior for existing consumers.
       console.debug('Failed to run explainOther');
-      return response;
+      return Promise.reject(response);
     });
 }
 

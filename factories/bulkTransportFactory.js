@@ -15,6 +15,7 @@ BulkTransportFactory.prototype.query = function query(url, payload, headers) {
   if (!self.batchSender) {
     self.batchSender = new BatchSender(url, headers);
   } else if (self.batchSender.url() !== url) {
+    self.batchSender.dispose();
     self.batchSender = new BatchSender(url, headers);
   }
   return self.batchSender.enqueue(payload);
@@ -138,22 +139,35 @@ const BatchSender = function (url, headers) {
         payload: query,
       };
       queue.push(pendingQuery);
+      if (timerId === null) {
+        timerId = setTimeout(timerTick, 100);
+      }
     });
   }
 
-  // NOTE: pre-existing issue -- this timer runs forever once a BatchSender is
-  // created, even after it is replaced. There is no mechanism to stop it.
-  // Not fixing to avoid changing behavior for existing consumers.
+  let timerId = null;
+
   function timerTick() {
     sendMultiSearch();
-    setTimeout(timerTick, 100);
+    if (queue.length > 0) {
+      timerId = setTimeout(timerTick, 100);
+    } else {
+      timerId = null;
+    }
   }
 
   function getUrl() {
     return url;
   }
 
-  setTimeout(timerTick, 100);
+  self.dispose = function () {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+  };
+
+  timerId = setTimeout(timerTick, 100);
 };
 
 export default BulkTransportFactory;

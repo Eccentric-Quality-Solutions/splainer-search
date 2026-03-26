@@ -1,4 +1,4 @@
-# Consumer API Usage: Quepid & Splainer
+# Consumer API usage: Quepid & Splainer
 
 Documents how the two main consumers use splainer-search, to avoid breaking changes.
 
@@ -198,7 +198,6 @@ These are exported from `index.js` but neither Quepid (main) nor Splainer refere
 | `AlgoliaSearcherFactory` | Algolia searcher constructor | Same |
 | `SearchApiSearcherFactory` | SearchApi searcher constructor | Same |
 | `ResolverFactory` | Doc resolver constructor | Consumers use `docResolverSvc.createResolver()` wrapper |
-
 ### Missing from `index.js` but used by both apps
 
 These are used by both Quepid and Splainer via Angular DI but are **not currently exported** from `index.js`. They should be added to the public API:
@@ -207,3 +206,4 @@ These are used by both Quepid and Splainer via Angular DI but are **not currentl
 |---|---|
 | `solrExplainExtractorSvc` | Quepid (`queriesSvc.js`, `docFinder.js`), Splainer (`docSelector.js`) |
 | `esExplainExtractorSvc` | Quepid (`queriesSvc.js`, `docFinder.js`), Splainer (`docSelector.js`) |
+

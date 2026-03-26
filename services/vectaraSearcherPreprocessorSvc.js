@@ -12,14 +12,9 @@ const replaceQuery = function (qOption, args, queryText) {
 };
 
 const preparePostRequest = function (searcher) {
-  let pagerArgs = JSON.parse(JSON.stringify(searcher.args.pager || null));
-  if (pagerArgs === undefined || pagerArgs === null) {
-    pagerArgs = {};
-  }
+  const pagerArgs = searcher.args.pager ? structuredClone(searcher.args.pager) : {};
 
-  const defaultPagerArgs = {};
-
-  searcher.pagerArgs = Object.assign({}, defaultPagerArgs, pagerArgs);
+  searcher.pagerArgs = Object.assign({}, pagerArgs);
   delete searcher.args.pager;
 
   const queryDsl = replaceQuery(searcher.config.qOption, searcher.args, searcher.queryText);

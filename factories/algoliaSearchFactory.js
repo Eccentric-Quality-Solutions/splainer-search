@@ -12,7 +12,7 @@ const Searcher = function (options) {
 };
 
 Searcher.prototype = Object.create(SearcherFactory.prototype);
-Searcher.prototype.constructor = Searcher; // Reset the constructor
+Searcher.prototype.constructor = Searcher;
 
 Searcher.prototype.pager = pager;
 Searcher.prototype.search = search;
@@ -22,10 +22,9 @@ Searcher.prototype.getTransportParameters = getTransportParameters;
 // the next page upon search(). To get the subsequent
 // page, call pager on that searcher
 function pager() {
-  /*jslint validthis:true*/
   const self = this;
   let page = 0;
-  const nextArgs = JSON.parse(JSON.stringify(self.args));
+  const nextArgs = structuredClone(self.args);
 
   if (nextArgs.hasOwnProperty('page') && nextArgs.page >= 0) {
     page = nextArgs.page;
@@ -130,8 +129,6 @@ function getTransportParameters(retrieveObjects) {
 // search (execute the query) and produce results
 // to the returned future
 function search() {
-  /*jslint validthis:true*/
-
   const self = this;
   const apiMethod = self.config.apiMethod;
   const proxyUrl = self.config.proxyUrl;

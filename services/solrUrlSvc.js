@@ -1,16 +1,6 @@
 'use strict';
 
-/* private method fixURLProtocol
- * add 'http://' to the begining of the url if no protocol was
- * specified
- * */
-const protocolRegex = /^https{0,1}\:/;
-function fixURLProtocol(url) {
-  if (!protocolRegex.test(url)) {
-    url = 'http://' + url;
-  }
-  return url;
-}
+import { fixURLProtocol } from './urlUtils.js';
 
 const solrUrlSvc = {
   buildUrl: function (url, urlArgs) {

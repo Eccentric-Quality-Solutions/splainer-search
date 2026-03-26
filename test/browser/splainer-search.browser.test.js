@@ -8,8 +8,8 @@
  * - fetch-based transports through the real Fetch API (mocked at Element.appendChild / globalThis.fetch)
  * - Solr/ES searcher full round-trip through DOM
  *
- * The setup.mjs file installs the $httpBackend mock which intercepts
- * both fetch() and script-tag appendChild for JSONP.
+ * setup.mjs installs a fetch/JSONP mock (`globalThis.splainerHttpMock`) that intercepts
+ * `fetch()` and script-tag `appendChild` for JSONP.
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -55,7 +55,7 @@ describe('JSONP transport (browser script injection)', () => {
   beforeEach(() => {
     mockFieldSpec = createFieldSpec('field field1');
     activeQueries.reset();
-    globalThis.$httpBackend.reset();
+    globalThis.splainerHttpMock.reset();
   });
 
   it('searches Solr via JSONP (script tag injection)', async () => {
@@ -68,7 +68,7 @@ describe('JSONP transport (browser script injection)', () => {
       'solr'
     );
 
-    globalThis.$httpBackend
+    globalThis.splainerHttpMock
       .expectJSONP({
         test: function (url) {
           return url.indexOf('example.com') !== -1;
@@ -78,7 +78,7 @@ describe('JSONP transport (browser script injection)', () => {
 
     await searcher.search();
 
-    globalThis.$httpBackend.verifyNoOutstandingExpectation();
+    globalThis.splainerHttpMock.verifyNoOutstandingExpectation();
     expect(searcher.numFound).toBe(2);
     expect(searcher.docs.length).toBe(2);
   });
@@ -94,7 +94,7 @@ describe('JSONP transport (browser script injection)', () => {
       'solr'
     );
 
-    globalThis.$httpBackend
+    globalThis.splainerHttpMock
       .expectJSONP({
         test: function (url) {
           return url.indexOf('username:') !== -1;
@@ -104,7 +104,7 @@ describe('JSONP transport (browser script injection)', () => {
 
     await searcher.search();
 
-    globalThis.$httpBackend.verifyNoOutstandingExpectation();
+    globalThis.splainerHttpMock.verifyNoOutstandingExpectation();
   });
 
   it('Solr JSONP returns docs with highlight data', async () => {
@@ -132,7 +132,7 @@ describe('JSONP transport (browser script injection)', () => {
       'solr'
     );
 
-    globalThis.$httpBackend
+    globalThis.splainerHttpMock
       .expectJSONP({
         test: function () {
           return true;
@@ -142,7 +142,7 @@ describe('JSONP transport (browser script injection)', () => {
 
     await searcher.search();
 
-    globalThis.$httpBackend.verifyNoOutstandingExpectation();
+    globalThis.splainerHttpMock.verifyNoOutstandingExpectation();
     expect(searcher.docs.length).toBe(1);
 
     var snippet = searcher.docs[0].snippet('doc1', 'content');
@@ -158,7 +158,7 @@ describe('Solr GET transport (browser fetch)', () => {
   beforeEach(() => {
     mockFieldSpec = createFieldSpec('field field1');
     activeQueries.reset();
-    globalThis.$httpBackend.reset();
+    globalThis.splainerHttpMock.reset();
   });
 
   it('searches Solr via GET', async () => {
@@ -178,7 +178,7 @@ describe('Solr GET transport (browser fetch)', () => {
       'solr'
     );
 
-    globalThis.$httpBackend
+    globalThis.splainerHttpMock
       .expectGET({
         test: function (url) {
           return url.indexOf(mockSolrUrl) !== -1;
@@ -188,7 +188,7 @@ describe('Solr GET transport (browser fetch)', () => {
 
     await searcher.search();
 
-    globalThis.$httpBackend.verifyNoOutstandingExpectation();
+    globalThis.splainerHttpMock.verifyNoOutstandingExpectation();
     expect(searcher.numFound).toBe(3);
     expect(searcher.docs.length).toBe(3);
   });
@@ -208,7 +208,7 @@ describe('Solr GET transport (browser fetch)', () => {
       'solr'
     );
 
-    globalThis.$httpBackend
+    globalThis.splainerHttpMock
       .expectGET(
         {
           test: function (url) {
@@ -221,7 +221,7 @@ describe('Solr GET transport (browser fetch)', () => {
 
     await searcher.search();
 
-    globalThis.$httpBackend.verifyNoOutstandingExpectation();
+    globalThis.splainerHttpMock.verifyNoOutstandingExpectation();
   });
 });
 
@@ -232,7 +232,7 @@ describe('ES POST transport (browser fetch)', () => {
   beforeEach(() => {
     mockFieldSpec = createFieldSpec('title body');
     activeQueries.reset();
-    globalThis.$httpBackend.reset();
+    globalThis.splainerHttpMock.reset();
   });
 
   it('searches ES via POST with query DSL', async () => {
@@ -268,7 +268,7 @@ describe('ES POST transport (browser fetch)', () => {
       'es'
     );
 
-    globalThis.$httpBackend
+    globalThis.splainerHttpMock
       .expectPOST({
         test: function (url) {
           return url.indexOf('_search') !== -1;
@@ -278,7 +278,7 @@ describe('ES POST transport (browser fetch)', () => {
 
     await searcher.search();
 
-    globalThis.$httpBackend.verifyNoOutstandingExpectation();
+    globalThis.splainerHttpMock.verifyNoOutstandingExpectation();
     expect(searcher.numFound).toBe(2);
     expect(searcher.docs.length).toBe(2);
   });
@@ -293,7 +293,7 @@ describe('ES POST transport (browser fetch)', () => {
       'es'
     );
 
-    globalThis.$httpBackend
+    globalThis.splainerHttpMock
       .expectPOST({
         test: function () {
           return true;
@@ -309,16 +309,14 @@ describe('ES POST transport (browser fetch)', () => {
       // expected rejection
     }
 
-    globalThis.$httpBackend.verifyNoOutstandingExpectation();
+    globalThis.splainerHttpMock.verifyNoOutstandingExpectation();
     expect(searcher.inError).toBe(true);
   });
 });
 
 describe('Pure-logic services in browser', () => {
   it('fieldSpecSvc parses complex specs', () => {
-    var spec = createFieldSpec(
-      'id:foo_id, atitlefield, thumb:foo_img, hl:content, *'
-    );
+    var spec = createFieldSpec('id:foo_id, atitlefield, thumb:foo_img, hl:content, *');
     expect(spec.id).toBe('foo_id');
     expect(spec.title).toBe('atitlefield');
     expect(spec.thumb).toBe('foo_img');
@@ -349,10 +347,10 @@ describe('Pure-logic services in browser', () => {
   });
 
   it('solrUrlSvc builds URLs', () => {
-    var url = solrUrlSvc.buildUrl(
-      'http://solr:8983/solr/core/select',
-      { q: ['*:*'], rows: ['10'] }
-    );
+    var url = solrUrlSvc.buildUrl('http://solr:8983/solr/core/select', {
+      q: ['*:*'],
+      rows: ['10'],
+    });
     expect(url).toContain('q=*:*');
     expect(url).toContain('rows=10');
   });

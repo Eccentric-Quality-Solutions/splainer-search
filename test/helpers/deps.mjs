@@ -1,6 +1,6 @@
 'use strict';
 
-/** Central imports for browser specs (replaces Angular inject()). */
+/** Re-exports the public API for browser integration tests. */
 
 export {
   searchSvc,

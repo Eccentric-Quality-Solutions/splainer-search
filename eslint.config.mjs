@@ -1,8 +1,8 @@
 // ESLint flat config for splainer-search.
 // ESM: services/, factories/, values/, index.js, vitest.config.js
-// Legacy Jasmine-style specs: test/spec, test/mock (migrating to Vitest under test/vanilla)
+// Large shared test fixtures: test/mock (ESM data; Vitest suites under test, test/browser)
 // Node scripts: scripts/*.mjs
-// Vitest: test/vanilla (eslint-plugin-vitest)
+// Vitest: test (eslint-plugin-vitest)
 // eslint-config-prettier disables rules that conflict with Prettier.
 // curly: all — require braces on all control statements.
 // npm run format for formatting; npm run lint for lint only.
@@ -11,34 +11,10 @@ import eslintConfigPrettier from 'eslint-config-prettier';
 import vitest from 'eslint-plugin-vitest';
 import globals from 'globals';
 
-// Jasmine + Angular mocks for legacy specs; no-redeclare off so /*global*/ comments do not conflict.
-const angularLegacySpecGlobals = {
-  ...globals.browser,
-  ...globals.jasmine,
-  angular: 'readonly',
-  inject: 'readonly',
-  module: 'readonly',
-  URI: 'readonly',
-  xit: 'readonly',
-  // test/mock/mockHelpers.js exposes these on window; specs call them unqualified.
-  parseUrlParams: 'readonly',
-  arrayContains: 'readonly',
-  urlHasBasicAuth: 'readonly',
-  urlHasNoBasicAuth: 'readonly',
-  urlContainsParams: 'readonly',
-  urlMissingParams: 'readonly',
-  // test/mock/*.js fixtures assign implicit globals
-  mockExplain: 'writable',
-  esExplain: 'writable',
-  bigHonkinExplain: 'writable',
-  mockExplainOther: 'writable',
-};
-
 export default [
   {
     ignores: [
       'node_modules/**',
-      'bower_components/**',
       'coverage/**',
       '.stryker-tmp/**',
       'splainer-search.js',
@@ -92,34 +68,14 @@ export default [
   },
 
   {
-    files: ['test/spec/**/*.js', 'test/mock/**/*.js'],
-    languageOptions: {
-      ecmaVersion: 2022,
-      sourceType: 'script',
-      globals: angularLegacySpecGlobals,
-    },
-    rules: {
-      'no-redeclare': 'off',
-      'no-prototype-builtins': 'off',
-      'no-unreachable': 'off',
-      'no-unused-vars': [
-        'error',
-        {
-          vars: 'local',
-          args: 'none',
-          caughtErrors: 'none',
-          varsIgnorePattern: '^_',
-        },
-      ],
-      'no-useless-escape': 'off',
-    },
-  },
-
-  {
-    files: ['test/mock/bigHonkinExplain.js'],
+    files: ['test/mock/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
+      globals: { ...globals.node, ...globals.browser },
+    },
+    rules: {
+      'no-prototype-builtins': 'off',
     },
   },
 
@@ -136,7 +92,7 @@ export default [
   },
 
   {
-    files: ['test/vanilla/**/*.js', 'test/browser/**/*.mjs'],
+    files: ['test/**/*.js', 'test/browser/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -166,7 +122,7 @@ export default [
   },
 
   {
-    files: ['test/vanilla/**/*.test.js', 'test/browser/**/*.test.js'],
+    files: ['test/**/*.test.js', 'test/browser/**/*.test.js'],
     ...vitest.configs.recommended,
     languageOptions: {
       ecmaVersion: 2022,

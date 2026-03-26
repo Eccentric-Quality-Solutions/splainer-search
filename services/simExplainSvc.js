@@ -1,9 +1,7 @@
 'use strict';
 
-// Explains that exist below the match level
-// these have a lot to do with the similarity implementation used by Solr/Lucene
-// Here we implement default similarity, we will need to split this out for
-// more similarity types (ie sweet spot, bm25) as needed
+// Explain nodes below the match level mirror Solr/Lucene similarity. Only default similarity
+// is modeled here; other models (e.g. BM25, sweet spot) would need separate handling.
 
 const DefaultSimilarityMatch = function (children) {
   let infl = children;

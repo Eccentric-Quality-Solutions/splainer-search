@@ -1,26 +1,12 @@
 'use strict';
 
 import { explainSvc } from './explainSvc.js';
+import { escapeHtml } from './htmlUtils.js';
 
 // Deals with normalizing documents from the search engine
 // into a canonical representation, ie
 // each doc has an id, a title, possibly a thumbnail field
 // and possibly a list of sub fields
-
-const entityMap = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '\"': '&quot;',
-  "'": '&#39;',
-  '/': '&#x2F;',
-};
-
-const escapeHtml = function (string) {
-  return String(string).replace(/[&<>"'\/]/g, function (s) {
-    return entityMap[s];
-  });
-};
 
 //
 // Takes an array of keys and fetches the nested value
@@ -243,7 +229,14 @@ const snippitable = function (doc) {
         if (typeof subFieldValue === 'object' && !(subFieldValue instanceof Array)) {
           lastSubSnips[subFieldName] = subFieldValue;
         } else {
-          const snip = getHighlightSnippet(aDoc, doc.id, subFieldName, subFieldValue, hlPre, hlPost);
+          const snip = getHighlightSnippet(
+            aDoc,
+            doc.id,
+            subFieldName,
+            subFieldValue,
+            hlPre,
+            hlPost
+          );
 
           lastSubSnips[subFieldName] = snip;
         }

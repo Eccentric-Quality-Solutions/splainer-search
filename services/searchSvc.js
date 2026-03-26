@@ -18,7 +18,7 @@ const HIGHLIGHTING_PRE = 'aouaoeuCRAZY_STRING!8_______';
 const HIGHLIGHTING_POST = '62362iueaiCRAZY_POST_STRING!_______';
 
 function configFromDefault() {
-  return JSON.parse(JSON.stringify(defaultSolrConfig));
+  return structuredClone(defaultSolrConfig);
 }
 
 function createSearcher(fieldSpec, url, args, queryText, config, searchEngine) {

@@ -5,11 +5,7 @@ export default {
     // Use a separate config that only includes unit tests (no Playwright browser project)
     configFile: 'vitest.stryker.config.js',
   },
-  mutate: [
-    'services/**/*.js',
-    'factories/**/*.js',
-    'values/**/*.js',
-  ],
+  mutate: ['services/**/*.js', 'factories/**/*.js', 'values/**/*.js'],
   reporters: ['html', 'clear-text', 'progress'],
   htmlReporter: {
     fileName: 'reports/mutation/index.html',

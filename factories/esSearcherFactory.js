@@ -45,7 +45,7 @@ const Searcher = function (options) {
 };
 
 Searcher.prototype = Object.create(SearcherFactory.prototype);
-Searcher.prototype.constructor = Searcher; // Reset the constructor
+Searcher.prototype.constructor = Searcher;
 
 Searcher.prototype.pager = pager;
 Searcher.prototype.search = search;
@@ -59,10 +59,9 @@ Searcher.prototype.renderTemplate = renderTemplate;
 // the next page upon search(). To get the subsequent
 // page, call pager on that searcher ad infinidum
 function pager() {
-  /*jslint validthis:true*/
   const self = this;
   let pagerArgs = { from: 0, size: self.config.numberOfRows };
-  const nextArgs = JSON.parse(JSON.stringify(self.args));
+  const nextArgs = structuredClone(self.args);
 
   if (nextArgs.hasOwnProperty('pager') && nextArgs.pager !== undefined) {
     pagerArgs = nextArgs.pager;
@@ -98,7 +97,6 @@ function pager() {
 // search (execute the query) and produce results
 // to the returned future
 function search() {
-  /*jslint validthis:true*/
   const self = this;
   const uri = esUrlSvc.parseUrl(self.url);
   let apiMethod = self.config.apiMethod;
@@ -126,7 +124,7 @@ function search() {
   const url = esUrlSvc.buildUrl(uri);
   const transport = transportSvc.getTransport({ apiMethod: apiMethod, proxyUrl: proxyUrl });
 
-  const queryDslWithPagerArgs = JSON.parse(JSON.stringify(self.queryDsl));
+  const queryDslWithPagerArgs = structuredClone(self.queryDsl);
   if (self.pagerArgs) {
     if (templateCall) {
       queryDslWithPagerArgs.params.from = self.pagerArgs.from;
@@ -231,7 +229,6 @@ function search() {
 } // end of search()
 
 function explainOther(otherQuery) {
-  /*jslint validthis:true*/
   const self = this;
 
   const otherSearcherOptions = {
@@ -275,43 +272,21 @@ function explainOther(otherQuery) {
       });
     })
     .catch(function (response) {
-      // NOTE: pre-existing issue -- this swallows the rejection by returning a value
-      // instead of Promise.reject(response). Callers see a resolved promise on failure.
-      // Not fixing to avoid changing behavior for existing consumers.
       console.debug('Failed to run explainOther');
-      return response;
+      return Promise.reject(response);
     });
 } // end of explainOther()
 
 function explain(doc) {
-  /*jslint validthis:true*/
   const self = this;
   const uri = esUrlSvc.parseUrl(self.url);
   const url = esUrlSvc.buildExplainUrl(uri, doc);
+  const proxyUrl = self.config.proxyUrl;
+  const transport = transportSvc.getTransport({ apiMethod: 'POST', proxyUrl: proxyUrl });
   const headers = esUrlSvc.getHeaders(uri, self.config.customHeaders);
 
-  return fetch(url, {
-    method: 'POST',
-    headers: Object.assign({}, headers, { 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ query: self.queryDsl.query }),
-  })
-    .then(function (resp) {
-      return resp.json().then(
-        function (data) {
-          if (!resp.ok) {
-            return Promise.reject({ data: data, status: resp.status, statusText: resp.statusText });
-          }
-          return { data: data, status: resp.status };
-        },
-        function () {
-          return Promise.reject({
-            data: null,
-            status: resp.status,
-            statusText: resp.statusText || 'JSON parse error',
-          });
-        }
-      );
-    })
+  return transport
+    .query(url, { query: self.queryDsl.query }, headers)
     .then(function (response) {
       const explDict = response.data.explanation || null;
 
@@ -324,11 +299,8 @@ function explain(doc) {
       return new EsDocFactory(doc, options);
     })
     .catch(function (response) {
-      // NOTE: pre-existing issue -- this swallows the rejection by returning a value
-      // instead of Promise.reject(response). Callers see a resolved promise on failure.
-      // Not fixing to avoid changing behavior for existing consumers.
       console.debug('Failed to run explain');
-      return response;
+      return Promise.reject(response);
     });
 } // end of explain()
 
@@ -357,7 +329,6 @@ function isTemplateCall(args) {
 // Templatized queries require us to add a /template to the url.
 // Lots of refactoring between this method and the search() method!
 function renderTemplate() {
-  /*jslint validthis:true*/
   const self = this;
   const uri = esUrlSvc.parseUrl(self.url);
 
@@ -369,7 +340,7 @@ function renderTemplate() {
   const url = esUrlSvc.buildRenderTemplateUrl(uri);
   const transport = transportSvc.getTransport({ apiMethod: apiMethod, proxyUrl: proxyUrl });
 
-  const queryDslWithPagerArgs = JSON.parse(JSON.stringify(self.queryDsl));
+  const queryDslWithPagerArgs = structuredClone(self.queryDsl);
   if (self.pagerArgs) {
     if (templateCall) {
       queryDslWithPagerArgs.params.from = self.pagerArgs.from;
@@ -388,7 +359,6 @@ function renderTemplate() {
   }
 
   self.inError = false;
-
 
   const headers = esUrlSvc.getHeaders(uri, self.config.customHeaders);
 

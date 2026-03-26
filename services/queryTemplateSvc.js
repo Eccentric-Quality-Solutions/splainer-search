@@ -95,7 +95,7 @@ function applyTemplating(o, parameters) {
   } else if (Array.isArray(o)) {
     return o.map((entry) => applyTemplating(entry, parameters));
   } else if (isObject(o)) {
-    // copy the input to make sure we don't modify the original
+    // Clone so we never mutate the caller's object
     const obj = Object.assign({}, o);
     for (const key of Object.keys(obj)) {
       obj[key] = applyTemplating(obj[key], parameters);

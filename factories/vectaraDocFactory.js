@@ -1,7 +1,5 @@
 'use strict';
 
-/*jslint latedef:false*/
-
 import DocFactory from './docFactory.js';
 
 function VectaraDocFactory() {
@@ -22,7 +20,7 @@ function VectaraDocFactory() {
   };
 
   Doc.prototype = Object.create(DocFactory.prototype);
-  Doc.prototype.constructor = Doc; // Reset the constructor
+  Doc.prototype.constructor = Doc;
   Doc.prototype._url = _url;
   Doc.prototype.origin = origin;
   Doc.prototype.fieldsProperty = fieldsProperty;
@@ -35,7 +33,6 @@ function VectaraDocFactory() {
   }
 
   function origin() {
-    /*jslint validthis:true*/
     const self = this;
 
     const src = {};
@@ -52,7 +49,6 @@ function VectaraDocFactory() {
   }
 
   function fieldsProperty() {
-    /*jslint validthis:true*/
     const self = this;
     const metadata = self.metadata;
     return metadata.reduce(function (map, obj) {
@@ -62,17 +58,14 @@ function VectaraDocFactory() {
   }
 
   function explain() {
-    // no explain functionality implemented
     return {};
   }
 
   function snippet() {
-    // no snippet functionality implemented
     return null;
   }
 
   function highlight() {
-    // no highlighting functionality implemented
     return null;
   }
 

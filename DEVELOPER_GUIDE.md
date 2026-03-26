@@ -14,7 +14,7 @@ npm install
 npm test
 ```
 
-`npm test` runs two Vitest projects: Node tests under `test/vanilla/` and real-browser tests under `test/browser/` using [Playwright](https://playwright.dev/) via `@vitest/browser-playwright`. After a fresh install, install browser binaries once (Chromium is enough for the default config):
+`npm test` runs two Vitest projects: Node tests under `test/` and real-browser tests under `test/browser/` using [Playwright](https://playwright.dev/) via `@vitest/browser-playwright`. After a fresh install, install browser binaries once (Chromium is enough for the default config):
 
 ```
 npx playwright install chromium

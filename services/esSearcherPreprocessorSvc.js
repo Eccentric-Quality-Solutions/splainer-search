@@ -39,10 +39,7 @@ const prepareHighlighting = function (args, fields) {
 };
 
 const preparePostRequest = function (searcher) {
-  let pagerArgs = JSON.parse(JSON.stringify(searcher.args.pager || null));
-  if (pagerArgs === undefined || pagerArgs === null) {
-    pagerArgs = {};
-  }
+  const pagerArgs = searcher.args.pager ? structuredClone(searcher.args.pager) : {};
 
   const defaultPagerArgs = {
     from: 0,
@@ -72,10 +69,10 @@ const preparePostRequest = function (searcher) {
 const prepareGetRequest = function (searcher) {
   searcher.url = searcher.url + '?q=' + searcher.queryText;
 
-  const pagerArgs = JSON.parse(JSON.stringify(searcher.args.pager || null));
+  const pagerArgs = searcher.args.pager ? structuredClone(searcher.args.pager) : null;
   delete searcher.args.pager;
 
-  if (pagerArgs !== undefined && pagerArgs !== null) {
+  if (pagerArgs !== null) {
     searcher.url += '&from=' + pagerArgs.from;
     searcher.url += '&size=' + pagerArgs.size;
   } else {
