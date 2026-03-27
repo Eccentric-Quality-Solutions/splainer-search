@@ -5,7 +5,7 @@ Splainer-search uses Node.js and `npm`. Vitest runs the main test suite.
 * On a Mac [follow these instructions](http://thechangelog.com/install-node-js-with-homebrew-on-os-x/)
 * On Ubuntu [follow these instructions](https://rtcamp.com/tutorials/nodejs/node-js-npm-install-ubuntu/)
 
-Make sure you have a recent Node.js version installed, older versions won't work.  Version 20 or newer.
+Make sure you have a recent Node.js version installed, older versions won't work.  Version 18 or newer.
 
 To run the tests:
 
