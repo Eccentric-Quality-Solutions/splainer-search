@@ -1,23 +1,13 @@
 'use strict';
 
-/*jslint latedef:false*/
+const TransportFactory = function (opts) {
+  const self = this;
 
-(function() {
-  angular.module('o19s.splainer-search')
-    .factory('TransportFactory', [TransportFactory]);
+  self.options = options;
 
-  function TransportFactory() {
-    var Transporter = function(opts) {
-      var self = this;
-
-      self.options = options;
-
-      function options() {
-        return opts;
-      }
-    };
-
-    // Return factory object
-    return Transporter;
+  function options() {
+    return opts;
   }
-})();
+};
+
+export default TransportFactory;

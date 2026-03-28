@@ -1,5 +1,25 @@
 Version numbers correspond to `package.json` version.  Follows the _major.minor.bugfix_ naming pattern as of 2.8.0.
 
+# 3.0.0 (2026-03-25)
+
+**Breaking change**: Removed AngularJS dependency. Splainer-search is now a vanilla JavaScript ES module library.
+
+- Removed `angular` from dependencies. No framework dependency required.
+- Replaced `$http` with native `fetch` API. Replaced `$q` with native `Promise`.
+- All source files converted to ES modules (`import`/`export`).
+- New entry point: `import { createSearcher, createFieldSpec } from 'splainer-search'`.
+- Package now uses `"type": "module"` in package.json.
+- Test suite migrated from Karma/Jasmine/angular-mocks to Vitest with Playwright for browser tests.
+- Optional bundled builds via `npm run build` (esbuild) producing `splainer-search.js` and `splainer-search.min.js`.
+- Bug fixes:
+  - `fieldSpecSvc`: Fixed `hasOwnProperty('unabridged')` guard that should check `'unabridgeds'`, causing data loss with multiple unabridged fields.
+  - `solrSearcherFactory`: Fixed `keys.splice('time', 1)` (string arg instead of index) in timing details extraction.
+  - `solrSearcherFactory`: Fixed `pager()` mutating shared `defaultSolrConfig` instead of copying it.
+  - `solrSearcherFactory`: Removed unnecessary `new Promise` wrapper in `search()` that could hang on parse errors.
+  - `httpPostTransportFactory`: Added `Content-Type: application/json` header for POST requests (previously set automatically by Angular's `$http`).
+  - `bulkTransportFactory`: Added `Content-Type: application/x-ndjson` header for `_msearch` requests.
+  - Transport factories: Added JSON parse error handling so HTTP status is preserved when error responses are not valid JSON.
+
 # 2.36.4 (2026-02-23)
 - Custom Search API should be better at handling when an array of filed values is provided.  https://github.com/o19s/splainer-search/pull/158 by @epugh.
 - 

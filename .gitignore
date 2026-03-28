@@ -1,5 +1,7 @@
-# complied package shouldnt be checked in
+# Optional esbuild bundles (npm run build); should not be checked in
 splainer-search.js
+splainer-search.js.map
+splainer-search.min.js
 # generic (system) files/extensions we don't want
 *.seed
 *.log
@@ -19,8 +21,16 @@ node_modules
 
 bower_components
 
-# karma's coverage reporting
+# test coverage
 coverage
+
+# Vitest browser mode artifacts (Playwright failure screenshots)
+.vitest-attachments
+test/browser/__screenshots__
+
+# Stryker mutation testing
+reports/
+.stryker-tmp/
 
 #vim
 *.swp

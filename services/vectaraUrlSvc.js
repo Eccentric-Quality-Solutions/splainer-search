@@ -1,24 +1,18 @@
 'use strict';
 
-angular.module('o19s.splainer-search')
-  .service('vectaraUrlSvc', [
+function getHeaders(customHeaders) {
+  let headers = {};
+  customHeaders = customHeaders || '';
 
-    function vectaraUrlSvc() {
-      // no real URL manipulation required, all requests go to a fixed endpoint
+  if (customHeaders.length > 0) {
+    headers = JSON.parse(customHeaders);
+  }
 
-      const self      = this;
-      self.getHeaders = getHeaders;
+  return headers;
+}
 
-      function getHeaders(customHeaders) {
-        var headers = {};
-        customHeaders = customHeaders || '';
+const vectaraUrlSvc = {
+  getHeaders: getHeaders,
+};
 
-        if (customHeaders.length > 0) {
-          headers = JSON.parse(customHeaders);
-        }
-
-        return headers;
-      }
-
-    }
-  ]);
+export { vectaraUrlSvc };

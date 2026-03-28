@@ -1,16 +1,23 @@
-[![Build Status](https://travis-ci.org/o19s/splainer-search.svg?branch=master)](https://travis-ci.org/o19s/splainer-search)
 [![npm version](https://badge.fury.io/js/splainer-search.svg)](https://badge.fury.io/js/splainer-search)
 
-# AngularJS Search Service
+# Splainer Search
 
-Splainer Search is an Angular [Solr](https://solr.apache.org/), [OpenSearch](https://opensearch.org/) and [Elasticsearch](https://www.elastic.co/) search library
-focussed on relevance diagnostics with some experimental support for other search engines, starting with [Vectara](https://www.vectara.com).
+Splainer Search is a vanilla JavaScript [Solr](https://solr.apache.org/), [OpenSearch](https://opensearch.org/) and [Elasticsearch](https://www.elastic.co/) search library
+focussed on relevance diagnostics with support for [Vectara](https://www.vectara.com), [Algolia](https://www.algolia.com/), and custom search APIs.
 It's used in the relevancy tuning tools [Quepid](http://quepid.com) and [Splainer](http://splainer.io). It is available for anyone to use (see [license](LICENSE.txt)).
 
-
-Splainer search utilizes a JSONP wrapper for communication with Solr. Elasticsearch, OpenSearch, and Vectara communication
-happens with simple HTTP and JSON via CORS.
+Splainer search is framework-agnostic (no Angular, React, or other framework dependency). It uses the native `fetch` API for HTTP and JSONP for Solr CORS-less communication.
 All fields are explained and highlighted if requested. A friendly interface is provided to specify the arguments in terms of a Javascript object. See below for basic examples.
+
+## Installation
+
+```bash
+npm install splainer-search
+```
+
+```js
+import { createSearcher, createFieldSpec } from 'splainer-search';
+```
 
 ## Basic usage
 
@@ -19,26 +26,29 @@ All fields are explained and highlighted if requested. A friendly interface is p
 Splainer-search will perform the specified search against Solr attempting to highlight and extract explain info.  To request highlighting on a specific field, prefix the fieldname with `"hl:"` i.e: `hl:overview`.
 
 ```js
-// searcher that searches id, title, body, author
-var searcher = searchSvc.createSearcher(
-  ['id', 'title', 'hl:body', 'author'],
+import { createSearcher, createFieldSpec } from 'splainer-search';
+
+const fieldSpec = createFieldSpec('id title hl:body author');
+const searcher = createSearcher(
+  fieldSpec,
   'http://localhost:8983/solr/select',
   {
     'q': ['*:*'],
     'fq': ['title:Moby*', 'author:Herman']
-  }
+  },
+  '*:*'
 );
 
 searcher.search()
 .then(function() {
-  angular.forEach(searcher.docs, function(doc) {
+  searcher.docs.forEach(function(doc) {
     console.log(doc.source().title);
     // highlights. You need to pass id as that's how Solr
     // organizes the explain. See below for a friendlier/higher-level
     // interface with normalDocs
-    console.log(doc.highlight(doc.source().id, 'title', '<b>', '</b>');
+    console.log(doc.highlight(doc.source().id, 'title', '<b>', '</b>'));
     // explain info
-    console.log(doc.explain(doc.source().id);
+    console.log(doc.explain(doc.source().id));
   });
 });
 ```
@@ -50,8 +60,11 @@ __Note: For now, we have a set of `es*.js` files that support both search engine
 Splainer-search supports these search engines, using the same API, and passing the query DSL in the same way ES expects it:
 
 ```js
-var searcher = searchSvc.createSearcher(
-  ['id:_id', 'title', 'body', 'author'],
+import { createSearcher, createFieldSpec } from 'splainer-search';
+
+const fieldSpec = createFieldSpec('id:_id title body author');
+const searcher = createSearcher(
+  fieldSpec,
   'http://localhost:9200/books/_search',
   {
     'query': {
@@ -59,7 +72,10 @@ var searcher = searchSvc.createSearcher(
         'title': '#$query##'
       }
     }
-  }
+  },
+  'my search text',
+  {},
+  'es'
 );
 ```
 
@@ -69,8 +85,11 @@ Splainer-search has experimental support for Vectara. You can send queries in th
 the authorization headers as custom headers, e.g.
 
 ```js
-var searcher = searchSvc.createSearcher(
-  ['id:_id', 'title', 'body', 'author'],
+import { createSearcher, createFieldSpec } from 'splainer-search';
+
+const fieldSpec = createFieldSpec('id:_id title body author');
+const searcher = createSearcher(
+  fieldSpec,
   'https://api.vectara.io:443/v1/query',
   {
     "query": [
@@ -85,12 +104,13 @@ var searcher = searchSvc.createSearcher(
         ]
       }
     ]
-  }, 
+  },
+  'my search text',
   {
-    'customHeaders': {
+    'customHeaders': JSON.stringify({
       "customer-id": "123456789",
       "x-api-key": "api_key"
-    }
+    })
   },
   'vectara'
 );
@@ -159,8 +179,8 @@ Paging is done by asking the original searcher for another searcher. This search
 var results = [];
 searcher.search()
 .then(function() {
-  angular.forEach(searcher.docs, function(doc) {
-    results.push(doc.source().title));
+  searcher.docs.forEach(function(doc) {
+    results.push(doc.source().title);
   });
   // once results returned, get a new searcher for the next
   // page of results, just rerun the search later exactly as
@@ -190,15 +210,17 @@ Don't worry, we've got your back :)
 So assuming you already have something like this:
 
 ```js
-var options = {
-  fields:       ['id', 'title', 'price'],
-  url:          'http://localhost:8983/solr/select',
-  args:         { 'q': ['#$query##'] },
-  query:        'tacos',
-  config:       {},
-  searchEngine: 'solr'
-};
-var searcher = searchSvc.createSearcher(options.fields, options.url, options.args, options.query, options.config, options.searchEngine);
+import { createSearcher, createFieldSpec } from 'splainer-search';
+
+var fieldSpec = createFieldSpec('id title price');
+var searcher = createSearcher(
+  fieldSpec,
+  'http://localhost:8983/solr/select',
+  { 'q': ['#$query##'] },
+  'tacos',
+  {},
+  'solr'
+);
 
 searcher.search();
 ```
@@ -206,10 +228,16 @@ searcher.search();
 You would want to create a new searcher with the same options/context, and use the `explainOther()` function:
 
 ```js
-var fieldSpec       = fieldSpecSvc.createFieldSpec(options.fields);
-var explainSearcher = searchSvc.createSearcher(options.fields, options.url, options.args, options.query, options.config, options.searchEngine); # same options as above
+var explainSearcher = createSearcher(
+  fieldSpec,
+  'http://localhost:8983/solr/select',
+  { 'q': ['#$query##'] },
+  'tacos',
+  {},
+  'solr'
+);
 
- # assuming that we know "El Bomba" has id 63148
+// assuming that we know "El Bomba" has id 63148
 explainSearcher.explainOther('id:63148', fieldSpec);
 ```
 
@@ -220,27 +248,42 @@ The `explainOther()` function returns the same promise as the `search()` functio
 In ES, the `explainOther()` function behaves the same way, except that it does not need a `fieldSpec` param to be passed in.
 
 ```js
-var options = {
-  fields:       ['id', 'title', 'price'],
-  url:          'http://localhost:9200/tacos/_search',
-  args:         {
+import { createSearcher, createFieldSpec } from 'splainer-search';
+
+var fieldSpec = createFieldSpec('id title price');
+var searcher = createSearcher(
+  fieldSpec,
+  'http://localhost:9200/tacos/_search',
+  {
     'query': {
       'match': {
         'title': '#$query##'
       }
     }
   },
-  query:        'tacos',
-  config:       {},
-  searchEngine: 'es'
-};
-var searcher = searchSvc.createSearcher(options.fields, options.url, options.args, options.query, options.config, options.searchEngine);
+  'tacos',
+  {},
+  'es'
+);
 
 searcher.search();
 
-var explainSearcher = searchSvc.createSearcher(options.fields, options.url, options.args, options.query, options.config, options.searchEngine); # same options as above
+var explainSearcher = createSearcher(
+  fieldSpec,
+  'http://localhost:9200/tacos/_search',
+  {
+    'query': {
+      'match': {
+        'title': '#$query##'
+      }
+    }
+  },
+  'tacos',
+  {},
+  'es'
+);
 
- # assuming that we know "El Bomba" has id 63148
+// assuming that we know "El Bomba" has id 63148
 explainSearcher.explainOther('id:63148');
 ```
 
@@ -253,30 +296,33 @@ This library was originally written for dealing with debug tools such as [Quepid
 The normalDoc provides a friendlier, more standard interface. This includes friendlier parsing of explain information as needed.
 
 ```js
-var userFieldSpec = "id:uuid, title, body, authors"
-var fs = fieldSpecSvc.createFieldSpec(userFieldSpec)
-var searcher = searchSvc.createSearcher(
-  fs.fieldList(),
+import { createSearcher, createFieldSpec, createNormalDoc } from 'splainer-search';
+
+var fs = createFieldSpec("id:uuid, title, body, authors");
+var searcher = createSearcher(
+  fs,
   'http://localhost:8983/solr/select',
   {
     'q': ['*:*'],
     'fq': ['title:Moby*', 'authors:Herman']
-  }
+  },
+  '*:*'
 );
 
 searcher.search()
 .then(function() {
-  var  bestScore = 0;
-  angular.forEach(searcher.docs, function(doc) {
-    var normalDoc = normalDocsSvc.createNormalDoc(fs, doc);
+  var bestScore = 0;
+  searcher.docs.forEach(function(doc) {
+    var normalDoc = createNormalDoc(fs, doc);
     // access unique id and title
     // (above specified to be uuid and title)
     console.log("ID is:" + normalDoc.id);
-    console.log("Title is:" + normalDoc.id);
+    console.log("Title is:" + normalDoc.title);
 
     // snippets -- best try to highlight the field
-    angular.forEach(normalDoc.subSnippets, function(snippet, fieldName) {
-      console.log('hopefully this is a highlight! ' + snippet);
+    var snippets = normalDoc.subSnippets('<b>', '</b>');
+    Object.keys(snippets).forEach(function(fieldName) {
+      console.log('hopefully this is a highlight! ' + snippets[fieldName]);
     });
 
     // prettier and heavily sanitized explain info:
@@ -288,15 +334,15 @@ searcher.search()
     var matches = normalDoc.hotMatches();
 
     // Give hotMatchesOutOf a maximum score (for all docs returned) and you'll
-    // get the hot matches as a percentage of thewhole
+    // get the hot matches as a percentage of the whole
     if (normalDoc.score() > bestScore) {
       bestScore = normalDoc.score();
     }
-    var normalDoc.matchesOutOf(bestScore);
+    normalDoc.hotMatchesOutOf(bestScore);
 
     // a link to the document in Solr is handy:
-    console.log(normalDoc._url())
-  })
+    console.log(normalDoc._url());
+  });
 });
 ```
 
@@ -311,21 +357,23 @@ To do so you only need to specify the version number in the `config` param when 
 ### Elasticsearch
 
 ```js
-var options = {
-  fields:       ['id', 'title', 'price'],
-  url:          'http://localhost:9200/tacos/_search',
-  args:         {
+import { createSearcher, createFieldSpec } from 'splainer-search';
+
+var fieldSpec = createFieldSpec('id title price');
+var searcher = createSearcher(
+  fieldSpec,
+  'http://localhost:9200/tacos/_search',
+  {
     'query': {
       'match': {
         'title': '#$query##'
       }
     }
   },
-  query:        'tacos',
-  config:       { version: 5.1 },
-  searchEngine: 'es'
-};
-var searcher = searchSvc.createSearcher(options.fields, options.url, options.args, options.query, options.config, options.searchEngine);
+  'tacos',
+  { version: 5.1 },
+  'es'
+);
 
 searcher.search();
 ```

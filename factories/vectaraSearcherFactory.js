@@ -1,163 +1,118 @@
 'use strict';
 
-/*jslint latedef:false*/
+import VectaraDocFactory from './vectaraDocFactory.js';
+import SearcherFactory from './searcherFactory.js';
+import { transportSvc } from '../services/transportSvc.js';
+import { activeQueries } from '../values/activeQueries.js';
+import { vectaraSearcherPreprocessorSvc } from '../services/vectaraSearcherPreprocessorSvc.js';
+import { vectaraUrlSvc } from '../services/vectaraUrlSvc.js';
 
-(function() {
-  angular.module('o19s.splainer-search')
-    .factory('VectaraSearcherFactory', [
-      '$q',
-      '$log',
-      'VectaraDocFactory',
-      'activeQueries',
-      'vectaraSearcherPreprocessorSvc',
-      'vectaraUrlSvc',
-      'SearcherFactory',
-      'transportSvc',
-      VectaraSearcherFactory
-    ]);
+const Searcher = function (options) {
+  SearcherFactory.call(this, options, vectaraSearcherPreprocessorSvc);
+};
 
-  function VectaraSearcherFactory(
-    $q, $log,
-    VectaraDocFactory,
-    activeQueries,
-    vectaraSearcherPreprocessorSvc,
-    vectaraUrlSvc,
-    SearcherFactory,
-    transportSvc
-  ) {
+Searcher.prototype = Object.create(SearcherFactory.prototype);
+Searcher.prototype.constructor = Searcher;
 
-    var Searcher = function(options) {
-      SearcherFactory.call(this, options, vectaraSearcherPreprocessorSvc);
-    };
+Searcher.prototype.pager = pager;
+Searcher.prototype.search = search;
 
-    Searcher.prototype = Object.create(SearcherFactory.prototype);
-    Searcher.prototype.constructor = Searcher; // Reset the constructor
+// return a new searcher that will give you
+// the next page upon search(). To get the subsequent
+// page, call pager on that searcher
+function pager() {
+  const self = this;
+  let pagerArgs = {};
+  const nextArgs = structuredClone(self.args);
 
-    Searcher.prototype.addDocToGroup    = addDocToGroup;
-    Searcher.prototype.pager            = pager;
-    Searcher.prototype.search           = search;
+  if (nextArgs.hasOwnProperty('pager') && nextArgs.pager !== undefined) {
+    pagerArgs = nextArgs.pager;
+  } else if (self.hasOwnProperty('pagerArgs') && self.pagerArgs !== undefined) {
+    pagerArgs = self.pagerArgs;
+  }
 
+  if (pagerArgs.hasOwnProperty('from')) {
+    pagerArgs.from = parseInt(pagerArgs.from) + pagerArgs.size;
 
-    function addDocToGroup (groupedBy, group, vectaraDoc) {
-      /*jslint validthis:true*/
-      const self = this;
-
-      if (!self.grouped.hasOwnProperty(groupedBy)) {
-        self.grouped[groupedBy] = [];
-      }
-
-      var found = null;
-      angular.forEach(self.grouped[groupedBy], function(groupedDocs) {
-        if (groupedDocs.value === group && !found) {
-          found = groupedDocs;
-        }
-      });
-
-      if (!found) {
-        found = {docs:[], value:group};
-        self.grouped[groupedBy].push(found);
-      }
-
-      found.docs.push(vectaraDoc);
+    if (pagerArgs.from >= self.numFound) {
+      return null; // no more results
     }
+  } else {
+    pagerArgs.from = pagerArgs.size;
+  }
 
-    // return a new searcher that will give you
-    // the next page upon search(). To get the subsequent
-    // page, call pager on that searcher
-    function pager (){
-      /*jslint validthis:true*/
-      const self      = this;
-      let pagerArgs = {};
-      let nextArgs  = angular.copy(self.args);
+  nextArgs.pager = pagerArgs;
+  const options = {
+    args: nextArgs,
+    config: self.config,
+    fieldList: self.fieldList,
+    queryText: self.queryText,
+    type: self.type,
+    url: self.url,
+  };
 
-      if (nextArgs.hasOwnProperty('pager') && nextArgs.pager !== undefined) {
-        pagerArgs = nextArgs.pager;
-      } else if (self.hasOwnProperty('pagerArgs') && self.pagerArgs !== undefined) {
-        pagerArgs = self.pagerArgs;
-      }
+  return new Searcher(options);
+}
 
-      if (pagerArgs.hasOwnProperty('from')) {
-        pagerArgs.from = parseInt(pagerArgs.from) + pagerArgs.size;
+// search (execute the query) and produce results
+// to the returned future
+function search() {
+  const self = this;
+  const apiMethod = 'POST';
+  const proxyUrl = self.config.proxyUrl;
+  const url = self.url;
+  const transport = transportSvc.getTransport({ apiMethod: apiMethod, proxyUrl: proxyUrl });
 
-        if (pagerArgs.from >= self.numFound) {
-          return null; // no more results
-        }
-      } else {
-        pagerArgs.from = pagerArgs.size;
-      }
+  const queryDslWithPagerArgs = structuredClone(self.queryDsl);
+  if (self.pagerArgs) {
+    queryDslWithPagerArgs.from = self.pagerArgs.from;
+    queryDslWithPagerArgs.size = self.pagerArgs.size;
+  }
 
-      nextArgs.pager      = pagerArgs;
-      var options         = {
-        args:       nextArgs,
-        config:     self.config,
-        fieldList:  self.fieldList,
-        queryText:  self.queryText,
-        type:       self.type,
-        url:        self.url,
-      };
+  self.inError = false;
 
-      return new Searcher(options);
-    }
+  const headers = vectaraUrlSvc.getHeaders(self.config.customHeaders);
 
-    // search (execute the query) and produce results
-    // to the returned future
-    function search () {
-      /*jslint validthis:true*/
-      const self= this;
-      var apiMethod = 'POST';
-      var proxyUrl  = self.config.proxyUrl;
-      var url       = self.url;
-      var transport = transportSvc.getTransport({apiMethod: apiMethod, proxyUrl: proxyUrl});
+  activeQueries.increment();
+  return transport
+    .query(url, queryDslWithPagerArgs, headers)
+    .then(
+      function success(httpConfig) {
+        const data = httpConfig.data;
+        activeQueries.decrement();
 
-      var queryDslWithPagerArgs = angular.copy(self.queryDsl);
-      if (self.pagerArgs) {
-        queryDslWithPagerArgs.from = self.pagerArgs.from;
-        queryDslWithPagerArgs.size = self.pagerArgs.size;
-      }
+        const documents =
+          data.responseSet && data.responseSet.length > 0 ? data.responseSet[0].document : [];
 
-      self.inError  = false;
+        self.numFound = documents.length;
 
-      const headers = vectaraUrlSvc.getHeaders(self.config.customHeaders);
-
-      activeQueries.count++;
-      return transport.query(url, queryDslWithPagerArgs, headers)
-        .then(function success(httpConfig) {
-          var data = httpConfig.data;
-          activeQueries.count--;
-
-          const documents = data.responseSet && data.responseSet.length > 0 ? data.responseSet[0].document : [];
-
-          self.numFound = documents.length;
-
-          var parseDoc = function(doc, groupedBy, group) {
-            var options = {
-              groupedBy:          groupedBy,
-              group:              group,
-              fieldList:          self.fieldList,
-              url:                self.url
-            };
-
-            return new VectaraDocFactory(doc, options);
+        const parseDoc = function (doc, groupedBy, group) {
+          const options = {
+            groupedBy: groupedBy,
+            group: group,
+            fieldList: self.fieldList,
+            url: self.url,
           };
 
-          angular.forEach(documents, function(docFromApi) {
-            const doc = parseDoc(docFromApi);
-            self.docs.push(doc);
-          });
+          return new VectaraDocFactory(doc, options);
+        };
 
-        }, function error(msg) {
-          activeQueries.count--;
-          self.inError = true;
-          msg.searchError = 'Error with Vectara query or server. Review request manually.';
-          return $q.reject(msg);
-        })
-        .catch(function(response) {
-          $log.debug('Failed to execute search');
-          return $q.reject(response);
+        documents.forEach(function (docFromApi) {
+          const doc = parseDoc(docFromApi);
+          self.docs.push(doc);
         });
-    } // end of search()
+      },
+      function error(msg) {
+        activeQueries.decrement();
+        self.inError = true;
+        msg.searchError = 'Error with Vectara query or server. Review request manually.';
+        return Promise.reject(msg);
+      }
+    )
+    .catch(function (response) {
+      console.debug('Failed to execute search');
+      return Promise.reject(response);
+    });
+} // end of search()
 
-    // Return factory object
-    return Searcher;
-  }
-})();
+export default Searcher;

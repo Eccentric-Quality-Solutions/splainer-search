@@ -1,78 +1,75 @@
 'use strict';
 
-angular.module('o19s.splainer-search')
-  .service('solrSearcherPreprocessorSvc', [
-    'solrUrlSvc',
-    'defaultSolrConfig',
-    'queryTemplateSvc',
-    function solrSearcherPreprocessorSvc(solrUrlSvc, defaultSolrConfig, queryTemplateSvc) {
-      var self      = this;
-      self.prepare  = prepare;
+import { solrUrlSvc } from './solrUrlSvc.js';
+import { defaultSolrConfig } from '../values/defaultSolrConfig.js';
+import { queryTemplateSvc } from './queryTemplateSvc.js';
 
-      var withoutUnsupported = function (argsToUse, sanitize) {
-        var argsRemoved = angular.copy(argsToUse);
-        if (sanitize === true) {
-          solrUrlSvc.removeUnsupported(argsRemoved);
-        }
-        return argsRemoved;
-      };
+const withoutUnsupported = function (argsToUse, sanitize) {
+  const argsRemoved = structuredClone(argsToUse);
+  if (sanitize === true) {
+    solrUrlSvc.removeUnsupported(argsRemoved);
+  }
+  return argsRemoved;
+};
 
-      // the full URL we'll use to call Solr
-      var buildCallUrl = function(searcher) {
-        var fieldList    = searcher.fieldList;
-        var hlFieldList  = searcher.hlFieldList || [];
-        var url          = searcher.url;
-        var config       = searcher.config;
-        var args         = withoutUnsupported(searcher.args, config.sanitize);
-        var queryText    = searcher.queryText;
+// the full URL we'll use to call Solr
+const buildCallUrl = function (searcher) {
+  const fieldList = searcher.fieldList;
+  const hlFieldList = searcher.hlFieldList || [];
+  const url = searcher.url;
+  const config = searcher.config;
+  const args = withoutUnsupported(searcher.args, config.sanitize);
+  let queryText = searcher.queryText;
 
-        args.fl = (fieldList === '*') ? '*' : [fieldList.join(' ')];
-        args.wt = ['json'];
+  args.fl = fieldList === '*' ? '*' : [fieldList.join(' ')];
+  args.wt = ['json'];
 
-        if (config.debug) {
-          args.debug = ['true'];
-          args['debug.explain.structured'] = ['true'];
-        }
+  if (config.debug) {
+    args.debug = ['true'];
+    args['debug.explain.structured'] = ['true'];
+  }
 
-        if (config.highlight && hlFieldList.length > 0) {
-          args.hl                 = ['true'];
-          args['hl.method']       = ['unified'];  // work around issues parsing dates and numbers
-          args['hl.fl']           = hlFieldList.join(' ');
+  if (config.highlight && hlFieldList.length > 0) {
+    args.hl = ['true'];
+    args['hl.method'] = ['unified']; // work around issues parsing dates and numbers
+    args['hl.fl'] = hlFieldList.join(' ');
 
-          args['hl.simple.pre']   = [searcher.HIGHLIGHTING_PRE];
-          args['hl.simple.post']  = [searcher.HIGHLIGHTING_POST];
-        } else {
-          args.hl = ['false'];
-        }
+    args['hl.simple.pre'] = [searcher.HIGHLIGHTING_PRE];
+    args['hl.simple.post'] = [searcher.HIGHLIGHTING_POST];
+  } else {
+    args.hl = ['false'];
+  }
 
-        if (config.escapeQuery) {
-          console.warn('SUSS_USE_OF_ESCAPING.  Are you sure?');
-          queryText = solrUrlSvc.escapeUserQuery(queryText);
-        }
+  if (config.escapeQuery) {
+    queryText = solrUrlSvc.escapeUserQuery(queryText);
+  }
 
-        if ( !args.rows ) {
-          args.rows = [config.numberOfRows];
-        }
+  if (!args.rows) {
+    args.rows = [config.numberOfRows];
+  }
 
-        var baseUrl = solrUrlSvc.buildUrl(url, args);
-        baseUrl = queryTemplateSvc.hydrate(baseUrl, queryText, {qOption: config.qOption, encodeURI: true, defaultKw: '""'});
+  let baseUrl = solrUrlSvc.buildUrl(url, args);
+  baseUrl = queryTemplateSvc.hydrate(baseUrl, queryText, {
+    qOption: config.qOption,
+    encodeURI: true,
+    defaultKw: '""',
+  });
 
-        return baseUrl;
-      };
+  return baseUrl;
+};
 
-      function prepare (searcher) {
-        if (searcher.config === undefined) {
-          searcher.config = defaultSolrConfig;
-        } else {
-          // make sure config params that weren't passed through are set from
-          // the default config object.
-          searcher.config = angular.merge({}, defaultSolrConfig, searcher.config);
-        }
+function prepare(searcher) {
+  if (searcher.config === undefined) {
+    searcher.config = defaultSolrConfig;
+  } else {
+    // make sure config params that weren't passed through are set from
+    // the default config object.
+    searcher.config = Object.assign({}, defaultSolrConfig, searcher.config);
+  }
 
-        searcher.callUrl = buildCallUrl(searcher);
+  searcher.callUrl = buildCallUrl(searcher);
 
-        searcher.linkUrl = searcher.callUrl.replace('wt=xml', 'wt=json');
-        searcher.linkUrl = searcher.linkUrl + '&indent=true&echoParams=all';
-      }
-    }
-  ]);
+  searcher.linkUrl = searcher.callUrl + '&indent=true&echoParams=all';
+}
+
+export const solrSearcherPreprocessorSvc = { prepare };

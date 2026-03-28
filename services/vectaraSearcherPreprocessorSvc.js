@@ -1,45 +1,37 @@
 'use strict';
 
-angular.module('o19s.splainer-search')
-    .service('vectaraSearcherPreprocessorSvc', [
-        'queryTemplateSvc',
-        'defaultVectaraConfig',
-        function vectaraSearcherPreprocessorSvc(queryTemplateSvc, defaultVectaraConfig) {
-            const self = this;
+import { queryTemplateSvc } from './queryTemplateSvc.js';
+import { defaultVectaraConfig } from '../values/defaultVectaraConfig.js';
 
-            // Functions
-            self.prepare  = prepare;
+const replaceQuery = function (qOption, args, queryText) {
+  return queryTemplateSvc.hydrate(args, queryText, {
+    qOption: qOption,
+    encodeURI: false,
+    defaultKw: '\\"\\"',
+  });
+};
 
-            const replaceQuery = function(qOption, args, queryText) {
-                return queryTemplateSvc.hydrate(args, queryText, {qOption: qOption, encodeURI: false, defaultKw: '\\"\\"'});
-            };
+const preparePostRequest = function (searcher) {
+  const pagerArgs = searcher.args.pager ? structuredClone(searcher.args.pager) : {};
 
-            var preparePostRequest = function (searcher) {
-                var pagerArgs = angular.copy(searcher.args.pager);
-                if ( angular.isUndefined(pagerArgs) || pagerArgs === null ) {
-                    pagerArgs = {};
-                }
+  searcher.pagerArgs = Object.assign({}, pagerArgs);
+  delete searcher.args.pager;
 
-                var defaultPagerArgs = {};
+  const queryDsl = replaceQuery(searcher.config.qOption, searcher.args, searcher.queryText);
 
-                searcher.pagerArgs  = angular.merge({}, defaultPagerArgs, pagerArgs);
-                delete searcher.args.pager;
+  searcher.queryDsl = queryDsl;
+};
 
-                var queryDsl    = replaceQuery(searcher.config.qOption, searcher.args, searcher.queryText);
+function prepare(searcher) {
+  if (searcher.config === undefined) {
+    searcher.config = defaultVectaraConfig;
+  } else {
+    // make sure config params that weren't passed through are set from
+    // the default config object.
+    searcher.config = Object.assign({}, defaultVectaraConfig, searcher.config);
+  }
 
-                searcher.queryDsl   = queryDsl;
-            };
+  preparePostRequest(searcher);
+}
 
-            function prepare (searcher) {
-                if (searcher.config === undefined) {
-                    searcher.config = defaultVectaraConfig;
-                } else {
-                    // make sure config params that weren't passed through are set from
-                    // the default config object.
-                    searcher.config = angular.merge({}, defaultVectaraConfig, searcher.config);
-                }
-
-                preparePostRequest(searcher);
-            }
-        }
-    ]);
+export const vectaraSearcherPreprocessorSvc = { prepare };

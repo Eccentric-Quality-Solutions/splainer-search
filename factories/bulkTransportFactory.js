@@ -1,157 +1,173 @@
 'use strict';
 
-/*jslint latedef:false*/
+import TransportFactory from './transportFactory.js';
 
-(function() {
-  angular.module('o19s.splainer-search')
-    .factory('BulkTransportFactory', [
-      'TransportFactory',
-      '$http',
-      '$q',
-      '$timeout',
-      '$log',
-      BulkTransportFactory
-    ]);
+const BulkTransportFactory = function (options) {
+  TransportFactory.call(this, options);
+  this.batchSender = null;
+};
 
+BulkTransportFactory.prototype = Object.create(TransportFactory.prototype);
+BulkTransportFactory.prototype.constructor = BulkTransportFactory;
 
-  function BulkTransportFactory(TransportFactory, $http, $q, $timeout, $log) {
-    var Transport = function(options) {
-      TransportFactory.call(this, options);
-      this.batchSender = null;
-    };
-
-    Transport.prototype = Object.create(TransportFactory.prototype);
-    Transport.prototype.constructor = Transport;
-
-    Transport.prototype.query = query;
-
-
-
-    var BatchSender = function(url, headers) {
-      /* Use Elasticsearch's _msearch API to send
-       * batches of searches one batch at a time
-       * */
-
-      var requestConfig = {headers: headers};
-      var self = this;
-      self.enqueue = enqueue;
-      self.url = getUrl;
-      var queue = [];
-      var pendingHttp = null;
-
-      function finishBatch(batchSize) {
-        pendingHttp = null;
-        queue = queue.slice(batchSize);
-      }
-
-      function multiSearchSuccess(httpResp) {
-        // Examine the responses and dequeue the corresponding
-        // searches
-        var bulkHttpResp = httpResp.data;
-        if (bulkHttpResp.hasOwnProperty('responses'))  {
-          var respLen = bulkHttpResp.responses.length;
-          dequeuePendingSearches(bulkHttpResp);
-          finishBatch(respLen);
-        } else {
-          multiSearchFailed(bulkHttpResp);
-        }
-      }
-
-      function multiSearchFailed(bulkHttpResp) {
-        // Handle HTTP failure, which should fail all in flight searches
-        var numInFlight = 0;
-        angular.forEach(queue, function(pendingQuery) {
-          if (pendingQuery.inFlight) {
-            pendingQuery.defered.reject(bulkHttpResp);
-            numInFlight++;
-          }
-        });
-        finishBatch(numInFlight);
-      }
-
-      function buildMultiSearch() {
-        // Batch queued searches into one message using MultiSearch API
-        // https://www.elastic.co/guide/en/elasticsearch/reference/1.4/search-multi-search.html
-        var sharedHeader = JSON.stringify({});
-        var queryLines = [];
-        angular.forEach(queue, function(pendingQuery) {
-          queryLines.push(sharedHeader);
-          pendingQuery.inFlight = true;
-          queryLines.push(JSON.stringify(pendingQuery.payload));
-        });
-        var data = queryLines.join('\n') + '\n';
-        return data;
-      }
-
-      function dequeuePendingSearches(bulkHttpResp) {
-        // Examine the responses and dequeue the corresponding
-        // searches
-        var queueIdx = 0;
-        angular.forEach(bulkHttpResp.responses, function(resp) {
-          var currRequest = queue[queueIdx];
-          if (resp.hasOwnProperty('error')) {
-            currRequest.defered.reject(resp);
-            // individual query failure
-          } else {
-            // make the response look like standard response
-            currRequest.defered.resolve({'data': resp});
-          }
-
-          queueIdx++;
-        });
-      }
-
-      function sendMultiSearch() {
-        if (!pendingHttp && queue.length > 0) {
-          // Implementation of Elasticsearch's _msearch ("Multi Search") API
-          var payload = buildMultiSearch();
-          pendingHttp = $http.post(url, payload, requestConfig);
-          pendingHttp.then(multiSearchSuccess, multiSearchFailed)
-            .catch(function(response) {
-              $log.debug('Failed to do multi search');
-              return response;
-            });
-        }
-      }
-
-      function enqueue(query) {
-        var defered = $q.defer();
-
-        var pendingQuery = {
-          defered: defered,
-          inFlight: false,
-          payload: query,
-        };
-        queue.push(pendingQuery);
-        return defered.promise;
-      }
-
-      function timerTick() {
-        sendMultiSearch();
-        $timeout(timerTick, 100);
-      }
-
-      function getUrl() {
-        return url;
-      }
-
-      $timeout(timerTick, 100);
-
-
-    };
-
-    function query(url, payload, headers) {
-      var self = this;
-      if (!self.batchSender) {
-        self.batchSender = new BatchSender(url, headers);
-      }
-      else if (self.batchSender.url() !== url) {
-        self.batchSender = new BatchSender(url, headers);
-      }
-      return self.batchSender.enqueue(payload);
-
-    }
-
-    return Transport;
+BulkTransportFactory.prototype.query = function query(url, payload, headers) {
+  const self = this;
+  if (!self.batchSender) {
+    self.batchSender = new BatchSender(url, headers);
+  } else if (self.batchSender.url() !== url) {
+    self.batchSender.dispose();
+    self.batchSender = new BatchSender(url, headers);
   }
-})();
+  return self.batchSender.enqueue(payload);
+};
+
+const BatchSender = function (url, headers) {
+  /* Use Elasticsearch's _msearch API to send
+   * batches of searches one batch at a time
+   * */
+
+  const requestHeaders = Object.assign({ 'Content-Type': 'application/x-ndjson' }, headers);
+  const self = this;
+  self.enqueue = enqueue;
+  self.url = getUrl;
+  let queue = [];
+  let pendingHttp = null;
+
+  function finishBatch(batchSize) {
+    pendingHttp = null;
+    queue = queue.slice(batchSize);
+  }
+
+  function multiSearchSuccess(httpResp) {
+    // Examine the responses and dequeue the corresponding
+    // searches
+    const bulkHttpResp = httpResp.data;
+    if (bulkHttpResp.hasOwnProperty('responses')) {
+      const respLen = bulkHttpResp.responses.length;
+      dequeuePendingSearches(bulkHttpResp);
+      finishBatch(respLen);
+    } else {
+      multiSearchFailed(bulkHttpResp);
+    }
+  }
+
+  function multiSearchFailed(bulkHttpResp) {
+    // Handle HTTP failure, which should fail all in flight searches
+    let numInFlight = 0;
+    queue.forEach(function (pendingQuery) {
+      if (pendingQuery.inFlight) {
+        pendingQuery.reject(bulkHttpResp);
+        numInFlight++;
+      }
+    });
+    finishBatch(numInFlight);
+  }
+
+  function buildMultiSearch() {
+    // Batch queued searches into one message using MultiSearch API
+    const sharedHeader = JSON.stringify({});
+    const queryLines = [];
+    queue.forEach(function (pendingQuery) {
+      queryLines.push(sharedHeader);
+      pendingQuery.inFlight = true;
+      queryLines.push(JSON.stringify(pendingQuery.payload));
+    });
+    const data = queryLines.join('\n') + '\n';
+    return data;
+  }
+
+  function dequeuePendingSearches(bulkHttpResp) {
+    // Examine the responses and dequeue the corresponding
+    // searches
+    let queueIdx = 0;
+    bulkHttpResp.responses.forEach(function (resp) {
+      const currRequest = queue[queueIdx];
+      if (resp.hasOwnProperty('error')) {
+        currRequest.reject(resp);
+        // individual query failure
+      } else {
+        // make the response look like standard response
+        currRequest.resolve({ data: resp });
+      }
+
+      queueIdx++;
+    });
+  }
+
+  function sendMultiSearch() {
+    if (!pendingHttp && queue.length > 0) {
+      // Implementation of Elasticsearch's _msearch ("Multi Search") API
+      const payload = buildMultiSearch();
+      const body =
+        typeof payload === 'object' && payload !== null ? JSON.stringify(payload) : payload;
+      pendingHttp = fetch(url, { method: 'POST', headers: requestHeaders, body: body }).then(
+        function (resp) {
+          const status = resp.status;
+          return resp.json().then(
+            function (data) {
+              if (!resp.ok) {
+                return Promise.reject({
+                  data: data,
+                  status: status,
+                  statusText: resp.statusText,
+                });
+              }
+              return { data: data, status: status };
+            },
+            function () {
+              return Promise.reject({
+                data: null,
+                status: status,
+                statusText: resp.statusText || 'JSON parse error',
+              });
+            }
+          );
+        }
+      );
+      pendingHttp.then(multiSearchSuccess, multiSearchFailed).catch(function () {
+        console.debug('Failed to do multi search');
+      });
+    }
+  }
+
+  function enqueue(query) {
+    return new Promise(function (resolve, reject) {
+      const pendingQuery = {
+        resolve: resolve,
+        reject: reject,
+        inFlight: false,
+        payload: query,
+      };
+      queue.push(pendingQuery);
+      if (timerId === null) {
+        timerId = setTimeout(timerTick, 100);
+      }
+    });
+  }
+
+  let timerId = null;
+
+  function timerTick() {
+    sendMultiSearch();
+    if (queue.length > 0) {
+      timerId = setTimeout(timerTick, 100);
+    } else {
+      timerId = null;
+    }
+  }
+
+  function getUrl() {
+    return url;
+  }
+
+  self.dispose = function () {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+  };
+
+  timerId = setTimeout(timerTick, 100);
+};
+
+export default BulkTransportFactory;
